@@ -1,6 +1,6 @@
 // Bible Challenge questions. Hand-written cards (checked against the text; references given)
 // plus generators that build endless questions from the Bible itself — no AI, no cost.
-import { BOOKS, SECTIONS, book, sectionOf, type Book } from "./canon";
+import { BOOKS, SECTIONS, book, parseRef, sectionOf, type Book } from "./canon";
 import { loadBook } from "./text";
 import type { CustomCard } from "../types";
 import { TEACHER_CARDS } from "./teachers";
@@ -35,7 +35,18 @@ export interface QCard {
   explain?: string;
   /** Where to read or watch the original. */
   link?: string;
+  /** Harder levels: a bonus question after this one ("Which book is it from?"). */
+  followUp?: QCard;
 }
+
+// ---------- Difficulty ----------
+export type Level = 1 | 2 | 3 | 4;
+export const LEVELS: { id: Level; label: string; hint: string }[] = [
+  { id: 1, label: "Easy", hint: "Multiple choice whenever possible." },
+  { id: 2, label: "Normal", hint: "The usual mix of typing, multiple choice and true/false." },
+  { id: 3, label: "Hard", hint: "More typing, plus a bonus question: which book is it from (or which sermon or book, for pastors and authors)?" },
+  { id: 4, label: "Expert", hint: "Type the names, and the bonus asks for the book and chapter." },
+];
 
 // ---------- Hand-written cards ----------
 // Short answers: [question, "answer|alternate|…", reference, explanation?]
@@ -319,12 +330,21 @@ export function shuffle<T>(xs: T[]): T[] {
 const otherBooks = (b: Book, n: number, sameTestament = true) =>
   shuffle(BOOKS.filter((x) => x.n !== b.n && (!sameTestament || (x.n <= 39) === (b.n <= 39)))).slice(0, n);
 
-function bookCard(hebrewsWithPaul: boolean): QCard {
+function bookCard(hebrewsWithPaul: boolean, level: Level): QCard {
   const b = pick(BOOKS);
   const kind = Math.floor(Math.random() * 4);
   const id = `gen-book-${kind}-${b.n}`;
-  if (kind === 0) return { id, cat: "books", prompt: `How many chapters are in ${b.name}?`, kind: "text", answers: [String(b.chapters)] };
-  if (kind === 1 && b.n < 66) return { id, cat: "books", prompt: `Which book comes right after ${b.name}?`, kind: "text", answers: [book(b.n + 1).name, book(b.n + 1).short] };
+  if (kind === 0) {
+    const card: QCard = { id, cat: "books", prompt: `How many chapters are in ${b.name}?`, kind: "text", answers: [String(b.chapters)] };
+    if (level > 1) return card;
+    const near = shuffle([-3, -2, -1, 1, 2, 3, 5].map((d) => b.chapters + d).filter((n) => n > 0)).slice(0, 3);
+    return { ...card, kind: "mc", choices: shuffle([b.chapters, ...near].map(String)) };
+  }
+  if (kind === 1 && b.n < 66) {
+    const next = book(b.n + 1);
+    const card: QCard = { id, cat: "books", prompt: `Which book comes right after ${b.name}?`, kind: "text", answers: [next.name, next.short] };
+    return level > 1 ? card : { ...card, kind: "mc", choices: shuffle([next, ...otherBooks(next, 3)].map((x) => x.name)) };
+  }
   if (kind === 2) {
     const right = SECTIONS.find((s) => s.id === sectionOf(b, hebrewsWithPaul))!.name;
     const wrong = shuffle(SECTIONS.filter((s) => s.name !== right).map((s) => s.name)).slice(0, 3);
@@ -335,17 +355,19 @@ function bookCard(hebrewsWithPaul: boolean): QCard {
 
 const STOP = new Set("unto that which shall their there these those with from have hath were they them thee thou your shalt said upon when then also into will what because him his her them for and the".split(" "));
 
-async function verseCard(version: string): Promise<QCard> {
+async function verseCard(version: string, level: Level): Promise<QCard> {
   const b = pick(BOOKS);
   const chapters = await loadBook(version, b.n);
   const c = Math.floor(Math.random() * chapters.length);
   const v = Math.floor(Math.random() * chapters[c].length);
   const t = chapters[c][v];
-  if (!t) return verseCard(version); // a verse this translation omits
+  if (!t) return verseCard(version, level); // a verse this translation omits
   const ref = `${b.name} ${c + 1}:${v + 1}`;
   const kind = Math.floor(Math.random() * 3);
   const id = `gen-verse-${kind}-${b.n}-${c}-${v}`;
   if (kind === 0 || t.split(" ").length < 6) {
+    if (level === 4) return { id, cat: "verses", prompt: "Which book and chapter is this verse from?", quote: t, kind: "text", answers: chapterAnswers(b, c + 1), ref, explain: `${version}` };
+    if (level === 3) return { id, cat: "verses", prompt: "Which book is this verse from? Type it.", quote: t, kind: "text", answers: [b.name, b.short], ref, explain: `${version}` };
     const choices = shuffle([b, ...otherBooks(b, 3)]).map((x) => x.name);
     return { id, cat: "verses", prompt: "Which book is this verse from?", quote: t, kind: "mc", choices, answers: [b.name], ref, explain: `${version}` };
   }
@@ -355,7 +377,12 @@ async function verseCard(version: string): Promise<QCard> {
     if (candidates.length) {
       const [w, i] = pick(candidates);
       const blanked = words.map((x, j) => (j === i ? x.replace(w, "_____") : x)).join(" ");
-      return { id, cat: "verses", prompt: `Fill in the missing word (${ref})`, quote: blanked, kind: "text", answers: [w], ref };
+      const card: QCard = { id, cat: "verses", prompt: `Fill in the missing word (${ref})`, quote: blanked, kind: "text", answers: [w], ref };
+      const others = [...new Set(candidates.map(([x]) => x).filter((x) => x.toLowerCase() !== w.toLowerCase()))];
+      if (level > 1 || others.length < 2) return card;
+      const extra = ["mercy", "glory", "spirit", "heaven", "people", "children", "righteousness", "kingdom", "servant", "blessed"];
+      const wrong = shuffle([...others, ...extra.filter((x) => x.toLowerCase() !== w.toLowerCase())]).slice(0, 3);
+      return { ...card, kind: "mc", choices: shuffle([w, ...wrong]) };
     }
   }
   const claimed = Math.random() < 0.5 ? b : otherBooks(b, 1)[0];
@@ -363,7 +390,11 @@ async function verseCard(version: string): Promise<QCard> {
 }
 
 /** The next question for the chosen categories. Generated ones never run out. */
-export async function nextCard(cats: Category[], opts: { versions: string[]; outside: boolean; hebrewsWithPaul: boolean; custom: CustomCard[]; recent: Set<string> }): Promise<QCard> {
+export async function nextCard(
+  cats: Category[],
+  opts: { versions: string[]; outside: boolean; hebrewsWithPaul: boolean; custom: CustomCard[]; recent: Set<string>; level?: Level },
+): Promise<QCard> {
+  const level = opts.level ?? 2;
   const pool: (QCard | "book" | "verse")[] = [];
   const use = (c: Category) => (cats.length === 0 || cats.includes(c)) && (opts.outside || c !== "teachers");
   for (const q of CURATED) if (use(q.cat) && !opts.recent.has(q.id)) pool.push(q);
@@ -380,9 +411,96 @@ export async function nextCard(cats: Category[], opts: { versions: string[]; out
     return nextCard([], opts);
   }
   const p = pick(pool);
-  if (p === "book") return bookCard(opts.hebrewsWithPaul);
-  if (p === "verse") return verseCard(pick(opts.versions.length ? opts.versions : ["KJV"]));
-  return p.kind === "mc" && (p.cat === "whosaid" || p.cat === "teachers") ? whoSaid(p, opts.outside) : p;
+  if (p === "book") return bookCard(opts.hebrewsWithPaul, level);
+  if (p === "verse") return verseCard(pick(opts.versions.length ? opts.versions : ["KJV"]), level);
+  const card = p.kind === "mc" && (p.cat === "whosaid" || p.cat === "teachers") ? whoSaid(p, opts.outside, level) : p;
+  return withLevel(card, level);
+}
+
+/** "Genesis 6", "Gen 6" — accepted answers for book + chapter. */
+const chapterAnswers = (b: Book, ch: number) => (b.chapters === 1 ? [b.name, b.short] : [`${b.name} ${ch}`, `${b.short} ${ch}`]);
+
+/** Answers from the same category, as wrong choices for Easy. */
+const sameCatAnswers = (cat: Category, not: string) => {
+  const seen = new Set([not.toLowerCase()]);
+  const out: string[] = [];
+  for (const c of shuffle(CURATED.filter((q) => q.cat === cat && q.kind === "text"))) {
+    const a = c.answers[0];
+    if (!seen.has(a.toLowerCase())) {
+      seen.add(a.toLowerCase());
+      out.push(a);
+    }
+  }
+  return out;
+};
+
+/** Teaching sources ("The Bait of Satan (1994), chapter 1"), for the pastors & authors bonus. */
+const sourceOf = (c: QCard) => c.explain?.replace(/\.$/, "") ?? "";
+
+/** Make a card easier (multiple choice) or harder (a bonus "where is it from?" question). */
+function withLevel(card: QCard, level: Level): QCard {
+  if (level === 1) {
+    if (card.kind === "text" && ["people", "events", "places", "numbers"].includes(card.cat)) {
+      const wrong = sameCatAnswers(card.cat, card.answers[0]).slice(0, 3);
+      if (wrong.length === 3) return { ...card, kind: "mc", choices: shuffle([card.answers[0], ...wrong]) };
+    }
+    return card;
+  }
+  if (level === 2) return card;
+
+  // Pastors & authors: which sermon, book or talk was it?
+  if (card.id.startsWith("teach-") && !card.id.startsWith("teach-tf") && card.explain) {
+    const mine = sourceOf(card);
+    const sameTeacher = TEACHER_CARDS.filter((t) => t.answers[0] === card.answers[0] && t.id !== card.id && !t.id.startsWith("teach-tf"));
+    const pool = level === 4 && sameTeacher.length >= 3 ? sameTeacher : TEACHER_CARDS.filter((t) => t.id !== card.id && !t.id.startsWith("teach-tf"));
+    const wrong = [...new Set(shuffle(pool).map(sourceOf))].filter((s) => s && s !== mine).slice(0, 3);
+    if (wrong.length < 3) return card;
+    return {
+      ...card,
+      followUp: {
+        id: `${card.id}-from`,
+        cat: card.cat,
+        prompt: level === 4 ? `Bonus: where did ${card.answers[0]} teach this?` : "Bonus: where is this teaching from?",
+        quote: card.quote,
+        kind: "mc",
+        choices: shuffle([mine, ...wrong]),
+        answers: [mine],
+        explain: card.explain,
+        link: card.link,
+      },
+    };
+  }
+
+  // Bible: which book (Hard) or book and chapter (Expert)?
+  if (!card.ref || /not the Bible/i.test(card.ref) || ["books", "verses", "inbible", "mine"].includes(card.cat)) return card;
+  const r = parseRef(card.ref.split(/[;,]/)[0]);
+  if (!r) return card;
+  const b = book(r.book);
+  const context = card.quote ?? card.prompt;
+  const followUp: QCard =
+    level === 3
+      ? {
+          id: `${card.id}-book`,
+          cat: card.cat,
+          prompt: "Bonus: which book of the Bible is it in?",
+          quote: context,
+          kind: "mc",
+          choices: shuffle([b, ...otherBooks(b, 3)]).map((x) => x.name),
+          answers: [b.name],
+          ref: card.ref,
+          explain: card.explain,
+        }
+      : {
+          id: `${card.id}-chapter`,
+          cat: card.cat,
+          prompt: b.chapters === 1 ? "Bonus: which book of the Bible is it in?" : "Bonus: which book and chapter? (e.g. “Genesis 6”)",
+          quote: context,
+          kind: "text",
+          answers: chapterAnswers(b, r.chapter),
+          ref: card.ref,
+          explain: card.explain,
+        };
+  return { ...card, followUp };
 }
 
 // ---------- "Who said it?" variety ----------
@@ -402,7 +520,7 @@ function nameAnswers(full: string): string[] {
   return out;
 }
 
-function whoSaid(p: QCard, outside: boolean): QCard {
+function whoSaid(p: QCard, outside: boolean, level: Level): QCard {
   const answer = p.answers[0];
   const text = `${p.quote ?? ""} ${p.prompt}`;
   const fits = (name: string) => name !== answer && !text.includes(name.split(" ").pop()!); // don't offer someone the quote names
@@ -413,7 +531,8 @@ function whoSaid(p: QCard, outside: boolean): QCard {
     else if (p.id.startsWith("teach-")) wrong = [...shuffle(wrong).slice(0, 1), ...shuffle(BIBLE_DECOYS.filter(fits)).slice(0, 2)];
   }
   const typeable = answer.split(" ").length <= 3;
-  if (typeable && Math.random() < 0.35) {
+  const typeChance = [0, 0, 0.35, 0.65, 1][level]; // Easy: always choose; Expert: always type
+  if (typeable && Math.random() < typeChance) {
     return { ...p, kind: "text", prompt: p.cat === "teachers" && p.id.startsWith("teach-") ? "Who taught this? Type the name." : "Who said it? Type the name.", choices: undefined, answers: nameAnswers(answer) };
   }
   return { ...p, choices: shuffle([answer, ...wrong.slice(0, 3)]) };

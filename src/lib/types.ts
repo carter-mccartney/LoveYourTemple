@@ -281,6 +281,8 @@ export interface Settings {
     quizVersions: string[];
     /** Include questions about pastors and authors (outside the Bible). */
     outsideQuestions: boolean;
+    /** Bible Challenge difficulty: 1 Easy, 2 Normal, 3 Hard, 4 Expert. */
+    level: 1 | 2 | 3 | 4;
   };
 }
 
@@ -328,6 +330,7 @@ export const DEFAULT_SETTINGS: Settings = {
     customCards: [],
     quizVersions: ["KJV", "BSB", "AKJV", "ASV", "YLT", "BBE"],
     outsideQuestions: true,
+    level: 2,
   },
 };
 

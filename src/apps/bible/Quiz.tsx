@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Toast } from "../../App";
 import type { Data } from "../../lib/useData";
 import type { CustomCard } from "../../lib/types";
-import { CATEGORIES, CURATED_COUNT, nextCard, type Category, type QCard } from "../../lib/bible/questions";
+import { CATEGORIES, CURATED_COUNT, LEVELS, nextCard, type Category, type QCard } from "../../lib/bible/questions";
 import { gradeAnswer, type Grade } from "../../lib/bible/compare";
 import { QuestionSettings, quizVersions } from "./QuestionSettings";
 import { Modal } from "../../components/Modal";
@@ -43,6 +43,8 @@ export function BibleQuiz({ data, toast }: { data: Data; toast: (t: Toast) => vo
   const recent = useRef(new Set<string>());
   const versions = quizVersions(data);
   const outside = data.settings.bible.outsideQuestions;
+  const level = data.settings.bible.level ?? 2;
+  const setLevel = (l: typeof level) => data.saveSettings({ ...data.settings, bible: { ...data.settings.bible, level: l } });
 
   const next = () => {
     setCard(null);
@@ -50,7 +52,7 @@ export function BibleQuiz({ data, toast }: { data: Data; toast: (t: Toast) => vo
     setResult(null);
     setRevealed(false);
     setErr(null);
-    nextCard(cats, { versions, outside, hebrewsWithPaul: data.settings.bible.hebrewsWithPaul, custom: data.settings.bible.customCards, recent: recent.current }).then(
+    nextCard(cats, { versions, outside, level, hebrewsWithPaul: data.settings.bible.hebrewsWithPaul, custom: data.settings.bible.customCards, recent: recent.current }).then(
       (c) => {
         recent.current.add(c.id);
         if (recent.current.size > 150) recent.current.delete(recent.current.values().next().value!);
@@ -59,7 +61,15 @@ export function BibleQuiz({ data, toast }: { data: Data; toast: (t: Toast) => vo
       (e) => setErr((e as Error).message),
     );
   };
-  useEffect(next, [cats]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(next, [cats, level]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The bonus question ("Which book is it in?") after this one, on Hard and Expert. */
+  const bonus = () => {
+    if (!card?.followUp) return next();
+    setCard(card.followUp);
+    setTyped("");
+    setResult(null);
+    setRevealed(false);
+  };
   // Turning off outside-the-Bible questions drops that category from the selection.
   useEffect(() => {
     if (!outside && cats.includes("teachers")) setCats(cats.filter((c) => c !== "teachers"));
@@ -117,6 +127,16 @@ export function BibleQuiz({ data, toast }: { data: Data; toast: (t: Toast) => vo
         {CURATED_COUNT} hand-written questions + unlimited ones built from the Bible text · Session {session.right}/{session.total}
         {session.streak > 1 ? ` · 🔥 ${session.streak} in a row` : ""} · All time {stats.right}/{stats.total} (best streak {stats.best})
       </p>
+      <div className="row wrap level-row">
+        <div className="seg" role="group" aria-label="Difficulty">
+          {LEVELS.map((l) => (
+            <button key={l.id} className={level === l.id ? "on" : ""} onClick={() => setLevel(l.id)}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+        <span className="muted small grow">{LEVELS.find((l) => l.id === level)?.hint}</span>
+      </div>
       <details className="q-settings">
         <summary>
           Question settings: {versions.join(", ")} · {outside ? "includes pastors & authors" : "the Bible only"}
@@ -130,7 +150,10 @@ export function BibleQuiz({ data, toast }: { data: Data; toast: (t: Toast) => vo
           !err && <p className="muted">Shuffling…</p>
         ) : (
           <>
-            <div className="eyebrow">{CATEGORIES.find((c) => c.id === card.cat)?.label}</div>
+            <div className="eyebrow">
+              {CATEGORIES.find((c) => c.id === card.cat)?.label}
+              {level !== 2 && ` · ${LEVELS.find((l) => l.id === level)?.label}`}
+            </div>
             <h2 className="quiz-q">{card.prompt}</h2>
             {card.quote && <blockquote className="verse-quote">{card.quote}</blockquote>}
 
@@ -189,7 +212,7 @@ export function BibleQuiz({ data, toast }: { data: Data; toast: (t: Toast) => vo
                     Answer: <strong>{card.answers[0]}</strong>
                   </p>
                 )}
-                {(card.explain || card.ref) && (
+                {(card.explain || card.ref) && !card.followUp && (
                   <p className="hint">
                     {card.explain}
                     {card.explain && card.ref ? " " : ""}
@@ -218,7 +241,14 @@ export function BibleQuiz({ data, toast }: { data: Data; toast: (t: Toast) => vo
                     </>
                   )}
                   <span className="grow" />
-                  <button className="btn primary" onClick={next}>Next question</button>
+                  {card.followUp && (
+                    <button className="btn" onClick={next}>
+                      Skip bonus
+                    </button>
+                  )}
+                  <button className="btn primary" onClick={bonus}>
+                    {card.followUp ? "Bonus question →" : "Next question"}
+                  </button>
                 </div>
               </div>
             ) : (
