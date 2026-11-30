@@ -19,6 +19,7 @@ export function words(s: string): string[] {
     .filter(Boolean);
 }
 
+const isNum = (w: string) => /^\d+$/.test(w);
 const answerWords = (s: string) => words(s).map((w) => NUMBER_WORDS[w] ?? w).filter((w) => !["the", "a", "an", "of", "book"].includes(w));
 
 export function levenshtein(a: string, b: string): number {
@@ -38,12 +39,24 @@ export function levenshtein(a: string, b: string): number {
 
 /** Short answers ("Moses", "40 days", "Sea of Galilee"). `answers` lists accepted forms. */
 export function gradeAnswer(typed: string, answers: string[]): Grade {
-  const t = answerWords(typed).join(" ");
-  if (!t) return "wrong";
+  const typedWords = answerWords(typed);
+  if (!typedWords.length) return "wrong";
   let best: Grade = "wrong";
   for (const a of answers) {
-    const w = answerWords(a).join(" ");
-    if (!w) continue;
+    const aw = answerWords(a);
+    // Numbers must match exactly — typo tolerance is for spelling, so "Genesis 6" isn't "Genesis 25"
+    // and "1 Samuel" isn't "2 Samuel". Extra numbers you add (a verse: "Genesis 25:25") are fine.
+    const want = aw.filter(isNum);
+    let tw = typedWords;
+    if (want.length) {
+      const got = tw.filter(isNum);
+      if (want.some((n, i) => got[i] !== n)) continue;
+      let seen = 0;
+      tw = tw.filter((x) => !isNum(x) || ++seen <= want.length);
+    }
+    const t = tw.join(" ");
+    const w = aw.join(" ");
+    if (!w || !t) continue;
     if (t === w) return "right";
     // Typed the key word(s) inside a longer accepted answer, e.g. "Galilee" for "Sea of Galilee".
     if (w.split(" ").length > 1 && w.includes(t) && t.length >= 4) best = "close";
