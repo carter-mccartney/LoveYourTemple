@@ -2,6 +2,7 @@
 //   exercise_sets INSERT   → crewmates: "Carter did 40 Push Ups · 160 today"
 //   workouts UPDATE        → crewmates: "Carter finished: Upper body"
 //   encouragements INSERT  → the friend it's for: "Carter is cheering you on · Read with me? · Psalm 23"
+//                            (workout notes, topic = 'fitness', open the Crew screen instead)
 //   feedback INSERT        → the app owner (app_admins): "New idea from Carter"
 //   feedback UPDATE        → the person who asked, when the owner replies
 //
@@ -76,10 +77,11 @@ Deno.serve(async (req) => {
   // ---- A note from a friend ----
   if (p.table === "encouragements" && p.type === "INSERT") {
     const from = await nameOf(r.from_user as string);
+    const fitness = r.topic === "fitness"; // push-ups & workouts notes open the Crew screen
     return sendTo([r.to_user as string], {
-      title: `${from} is cheering you on`,
-      body: r.ref ? `${short(r.message)} · ${r.ref}` : short(r.message),
-      url: "#/bible/together",
+      title: `${from} is cheering you on${fitness ? " 💪" : ""}`,
+      body: r.ref ? `${short(r.message, 160)} · ${r.ref}` : short(r.message, 160),
+      url: fitness ? "#/crew" : "#/bible/together",
       tag: `note-${r.from_user}`,
     });
   }

@@ -7,6 +7,7 @@ import { habitSets, records, restMinutes, todayPlan, weekTable } from "../../lib
 import { addMinutes, enableAlerts, getPhoneShortcut, getTimer, notificationsAllowed, startPhoneTimer, startTimer, stopTimer, useRestTimer } from "../../lib/timer";
 import { Stat } from "../../components/Stat";
 import { WeekTable } from "../../components/WeekTable";
+import { StrengthCard } from "../crew/Cheer";
 
 export function useNow(ms: number) {
   const [now, setNow] = useState(() => new Date());
@@ -279,6 +280,8 @@ export function PushupsToday({ data, onEdit, toast }: { data: Data; onEdit: (s: 
       </section>
 
       <PushupProgress sets={sets} settings={settings} exercise={exercise} now={now} />
+
+      <StrengthCard />
 
       <section className="card">
         <h2>This week</h2>

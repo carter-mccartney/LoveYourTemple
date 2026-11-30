@@ -49,7 +49,7 @@ export function BibleTogether({ data, userId, toast }: { data: Data; userId?: st
       setInCrew(crew.inCrew);
       const ids = crew.people.filter((p) => p.me || p.shares).map((p) => p.id);
       if (!ids.includes(userId)) ids.push(userId);
-      const [s, n] = await Promise.all([loadBibleStats(ids), inbox(userId)]);
+      const [s, n] = await Promise.all([loadBibleStats(ids), inbox(userId, "bible")]);
       setStats(s);
       setNotes(n);
     } catch (e) {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { StrengthCard } from "../crew/Cheer";
 import type { Toast } from "../../App";
 import type { Data } from "../../lib/useData";
 import type { Workout, WorkoutKind } from "../../lib/types";
@@ -99,6 +100,8 @@ function WorkoutsHome({ data }: { data: Data }) {
         <StartButtons data={data} />
         <button className="link" style={{ marginTop: 8 }} onClick={() => setPastOpen(true)}>+ Log a past workout</button>
       </section>
+
+      <StrengthCard />
 
       <section className="card">
         <h2>This week</h2>

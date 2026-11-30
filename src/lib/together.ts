@@ -91,19 +91,31 @@ export interface Encouragement {
   ref: string | null;
   created_at: string;
   read_at: string | null;
+  /** "bible" (Bible → Together) or "fitness" (push-ups and workouts, on the Crew screen). Older notes have none = bible. */
+  topic?: Topic | null;
 }
+export type Topic = "bible" | "fitness";
+export const topicOf = (n: Encouragement): Topic => n.topic ?? "bible";
 
-export async function sendEncouragement(to: string[], message: string, ref: string | null) {
+export async function sendEncouragement(to: string[], message: string, ref: string | null, topic: Topic = "bible") {
+  // Bible notes leave the topic out, so they still send on a database without that column.
   const { error } = await db()
     .from("encouragements")
-    .insert(to.map((to_user) => ({ to_user, message, ref })));
-  if (error) throw new Error(/encouragements/.test(error.message) ? "Run the “Bible together” SQL in Supabase first." : error.message);
+    .insert(to.map((to_user) => (topic === "bible" ? { to_user, message, ref } : { to_user, message, ref, topic })));
+  if (error)
+    throw new Error(
+      /topic/.test(error.message)
+        ? "Run the Nov 30 SQL update in Supabase first (adds workout notes)."
+        : /encouragements/.test(error.message)
+          ? "Run the “Bible together” SQL in Supabase first."
+          : error.message,
+    );
 }
 
-/** Notes sent to you (newest first). */
-export async function inbox(userId: string): Promise<Encouragement[]> {
-  const { data, error } = await db().from("encouragements").select("*").eq("to_user", userId).order("created_at", { ascending: false }).limit(30);
-  return error ? [] : (data as Encouragement[]);
+/** Notes sent to you about one topic (newest first). */
+export async function inbox(userId: string, topic: Topic = "bible"): Promise<Encouragement[]> {
+  const { data, error } = await db().from("encouragements").select("*").eq("to_user", userId).order("created_at", { ascending: false }).limit(60);
+  return error ? [] : (data as Encouragement[]).filter((n) => topicOf(n) === topic).slice(0, 30);
 }
 
 export async function markRead(id: string) {

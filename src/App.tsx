@@ -6,7 +6,7 @@ import { useData } from "./lib/useData";
 import type { NewGoal, NewSet, Settings } from "./lib/types";
 import { go, useRoute } from "./lib/router";
 import { myCrews, notify, subscribeCrew } from "./lib/crew";
-import { composeLater, watchInbox } from "./lib/together";
+import { composeLater, topicOf, watchInbox } from "./lib/together";
 import { addMinutes, autoPhoneTimer, ensurePushRegistered, getPhoneShortcut, getTimer, markFired, pullRemoteTimer, setReminderPrefs, setTimerUser, showTimerNotification, startPhoneTimer, syncPhoneAlerts, useRestTimer, watchRemoteTimer } from "./lib/timer";
 import { alarmPlannedFor, cancelAlarm, chime, primeAudio, scheduleAlarm, stopRinging } from "./lib/alarm";
 import { fmtCountdown, logHabitSet, nextReps } from "./apps/pushups/Today";
@@ -245,8 +245,14 @@ function Shell({ userId, email }: { userId?: string; email?: string }) {
     const offInbox = watchInbox(userId, async (n) => {
       const { data: who } = await db.from("profiles").select("display_name").eq("id", n.from_user).maybeSingle();
       const title = `${who?.display_name || "A friend"}: ${n.message}`;
-      setToast({ msg: n.ref ? `${title} · ${n.ref}` : title, action: { label: "Open", run: () => go("bible", "together") } });
-      notify({ userId: n.from_user, title: `${who?.display_name || "A friend"} is cheering you on`, body: n.ref ? `${n.message} · ${n.ref}` : n.message, url: "#/bible/together" });
+      const fitness = topicOf(n) === "fitness";
+      setToast({ msg: n.ref ? `${title} · ${n.ref}` : title, action: { label: "Open", run: () => (fitness ? go("crew") : go("bible", "together")) } });
+      notify({
+        userId: n.from_user,
+        title: `${who?.display_name || "A friend"} is cheering you on${fitness ? " 💪" : ""}`,
+        body: n.ref ? `${n.message} · ${n.ref}` : n.message,
+        url: fitness ? "#/crew" : "#/bible/together",
+      });
     });
     const onRead = (e: Event) => {
       const ref = (e as CustomEvent<string>).detail;

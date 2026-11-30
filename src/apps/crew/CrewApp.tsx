@@ -11,10 +11,11 @@ import { go } from "../../lib/router";
 import { PushupProgress, useNow } from "../pushups/Today";
 import { WeekTable } from "../../components/WeekTable";
 import { KindIcon } from "../workouts/WorkoutsApp";
+import { CrewNotes, FitnessComposer, StrengthCard } from "./Cheer";
 
 export function CrewApp({ data, userId, memberId, toast }: { data: Data; userId?: string; memberId?: string; toast: (t: Toast) => void }) {
   if (!supabase || !userId) return <CrewSetup />;
-  if (memberId) return <MemberDay memberId={memberId} />;
+  if (memberId) return <MemberDay memberId={memberId} toast={toast} />;
   return <CrewHome data={data} userId={userId} toast={toast} />;
 }
 
@@ -79,8 +80,12 @@ function CrewHome({ data, userId, toast }: { data: Data; userId: string; toast: 
     }
   }
 
+  // Everyone you share a crew with (once each), for the encouragement box.
+  const people = [...new Map(Object.values(members).flat().filter((m) => m.id !== userId).map((m) => [m.id, { id: m.id, name: m.display_name || "Unnamed" }])).values()];
+
   return (
     <div className="stack">
+      {crews.length > 0 && <CrewNotes userId={userId} people={people} toast={toast} />}
       {crews.map((c) => (
         <section className="card" key={c.id}>
           <div className="day-head">
@@ -219,8 +224,9 @@ function CrewHome({ data, userId, toast }: { data: Data; userId: string; toast: 
 }
 
 /** A crewmate's day — where a notification lands. */
-function MemberDay({ memberId }: { memberId: string }) {
+function MemberDay({ memberId, toast }: { memberId: string; toast: (t: Toast) => void }) {
   const now = useNow(30000);
+  const [cheer, setCheer] = useState(false);
   const [state, setState] = useState<{ sets: WorkoutSet[]; workouts: Workout[]; member: Member | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -253,7 +259,23 @@ function MemberDay({ memberId }: { memberId: string }) {
   return (
     <div className="stack">
       <button className="link" onClick={() => go("crew")}>← Crew</button>
-      <h1>{m.display_name ?? "Crewmate"}'s day</h1>
+      <div className="row wrap">
+        <h1 className="grow">{m.display_name ?? "Crewmate"}'s day</h1>
+        <button className="btn primary" onClick={() => setCheer(true)}>
+          💪 Encourage
+        </button>
+      </div>
+      {cheer && (
+        <FitnessComposer
+          people={[{ id: m.id, name: m.display_name || "Crewmate" }]}
+          to={[m.id]}
+          onClose={() => setCheer(false)}
+          onSent={() => {
+            setCheer(false);
+            toast({ msg: `Sent to ${m.display_name || "your crewmate"} 💪` });
+          }}
+        />
+      )}
       <PushupProgress sets={state.sets} settings={m.settings} exercise={m.settings.defaultExercise} now={now} title={`Today · ${m.settings.defaultExercise}`} />
       {workoutsToday.length > 0 && (
         <section className="card">

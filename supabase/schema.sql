@@ -509,6 +509,8 @@ grant select, insert, update, delete on public.encouragements to authenticated, 
 do $$ begin
   alter publication supabase_realtime add table public.encouragements;
 exception when duplicate_object then null; end $$;
+-- Notes about push-ups and workouts too (shown on the Crew screen).
+alter table public.encouragements add column if not exists topic text not null default 'bible';
 
 -- ---------- Help requests: questions, ideas, problem reports ----------
 -- The app owner sees them all. Make yourself the owner once (your sign-in email):

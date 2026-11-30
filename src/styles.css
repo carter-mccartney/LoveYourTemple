@@ -413,3 +413,7 @@ a { color: var(--accent); }
 .pill.status-new { background: var(--accent-soft); color: var(--accent); }
 .pill.status-planned { background: var(--warn-soft); }
 .pill.status-done, .pill.status-answered { background: var(--good-soft); color: var(--good); }
+
+/* Strength for today / workout notes */
+.strength-card .verse-quote { font-size: 1rem; }
+.word-pick { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; margin-top: 6px; }
