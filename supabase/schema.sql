@@ -324,6 +324,7 @@ create table if not exists public.bible_reads (
   created_at timestamptz not null default now()
 );
 create index if not exists bible_reads_user on public.bible_reads (user_id, read_at desc);
+alter table public.bible_reads add column if not exists version text; -- which Bible version was read
 
 create table if not exists public.memory_verses (
   id uuid primary key default gen_random_uuid(),

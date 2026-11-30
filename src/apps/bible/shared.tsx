@@ -5,11 +5,31 @@ import { TIER_LABELS, coverage, periodStart, tier, type Tier } from "../../lib/b
 
 export type Period = "period" | "all";
 
-export function useCoverage(data: Data, period: Period) {
+/** `version`: "" = all versions, "-" = entries without one, else that version only. */
+export function useCoverage(data: Data, period: Period, version = "") {
   const since = periodStart(data.settings, period);
   const sinceKey = since?.getTime() ?? 0;
-  const counts = useMemo(() => coverage(data.bible_reads, since), [data.bible_reads, sinceKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const counts = useMemo(
+    () => coverage(version ? data.bible_reads.filter((r) => (r.version ?? "-") === version) : data.bible_reads, since),
+    [data.bible_reads, sinceKey, version], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   return { counts, since };
+}
+
+/** All versions, or one: only the versions you've actually logged are offered. */
+export function VersionFilter({ data, value, onChange }: { data: Data; value: string; onChange: (v: string) => void }) {
+  const used = [...new Set(data.bible_reads.map((r) => r.version ?? "-"))].sort();
+  if (used.length < 2 && !value) return null;
+  return (
+    <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Bible version" style={{ width: "auto" }}>
+      <option value="">All versions</option>
+      {used.map((v) => (
+        <option key={v} value={v}>
+          {v === "-" ? "Version not set" : v}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 export const periodLabel = (data: Data, period: Period) => {

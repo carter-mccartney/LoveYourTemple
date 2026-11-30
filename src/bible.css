@@ -173,3 +173,25 @@ tr.on td { background: var(--accent-soft); }
 /* Narrow screens: the Memorize mode switcher scrolls instead of squeezing. */
 .seg.scroll { display: flex; overflow-x: auto; max-width: 100%; }
 .seg.scroll button { white-space: nowrap; flex: none; }
+
+/* Reading stopwatch */
+.watch-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.watch-card:not(.idle) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.watch-card.paused {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+.watch-clock {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}

@@ -6,6 +6,10 @@ import { chapterEquivalents } from "../../lib/bible/progress";
 import { toLocalInput } from "../../lib/dates";
 import { Modal } from "../../components/Modal";
 import { BookSelect, fmtChapters } from "./shared";
+import { VERSIONS } from "../../lib/bible/text";
+
+/** The version you logged last (else your reading version), for new entries. */
+export const lastVersion = (data: Data) => data.bible_reads.find((r) => r.version)?.version ?? data.settings.bible.version;
 
 const KINDS: { id: ReadKind; label: string }[] = [
   { id: "read", label: "Read" },
@@ -19,11 +23,14 @@ export function ReadEditor({
   read,
   initial,
   onClose,
+  onSaved,
 }: {
   data: Data;
   read?: BibleRead | null;
   initial?: Partial<NewBibleRead>;
   onClose: () => void;
+  /** After a successful save (before onClose). */
+  onSaved?: () => void;
 }) {
   const start: NewBibleRead = read ?? {
     read_at: new Date().toISOString(),
@@ -36,6 +43,7 @@ export function ReadEditor({
     kind: "read",
     track: null,
     notes: "",
+    version: lastVersion(data),
     ...initial,
   };
   const [r, setR] = useState<NewBibleRead>(start);
@@ -61,9 +69,9 @@ export function ReadEditor({
   async function save() {
     setBusy(true);
     const row = { ...r, notes: r.notes.trim() };
-    if (read) await data.update("bible_reads", read.id, row);
-    else await data.insert("bible_reads", [row]);
+    const ok = read ? (await data.update("bible_reads", read.id, row), true) : !!(await data.insert("bible_reads", [row]));
     setBusy(false);
+    if (ok) onSaved?.();
     onClose();
   }
 
@@ -131,12 +139,37 @@ export function ReadEditor({
         </div>
         <div className="row wrap">
           <label className="field">
-            <span>When</span>
+            <span>Started</span>
             <input className="input" type="datetime-local" value={toLocalInput(new Date(r.read_at))} onChange={(e) => e.target.value && setR({ ...r, read_at: new Date(e.target.value).toISOString() })} />
+          </label>
+          <label className="field">
+            <span>Finished</span>
+            <input
+              className="input"
+              type="datetime-local"
+              value={r.minutes != null ? toLocalInput(new Date(Date.parse(r.read_at) + r.minutes * 60000)) : ""}
+              onChange={(e) => {
+                if (!e.target.value) return setR({ ...r, minutes: null });
+                setR({ ...r, minutes: Math.max(0, Math.round((new Date(e.target.value).getTime() - Date.parse(r.read_at)) / 60000)) });
+              }}
+            />
           </label>
           <label className="field">
             <span>Minutes</span>
             <input className="input" type="number" min={0} inputMode="numeric" value={r.minutes ?? ""} onChange={(e) => setR({ ...r, minutes: e.target.value === "" ? null : +e.target.value })} style={{ width: 96 }} />
+          </label>
+        </div>
+        <div className="row wrap">
+          <label className="field">
+            <span>Version</span>
+            <select className="input" value={r.version ?? ""} onChange={(e) => setR({ ...r, version: e.target.value || null })}>
+              <option value="">Not set</option>
+              {VERSIONS.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.id} — {v.name}
+                </option>
+              ))}
+            </select>
           </label>
           <div className="field">
             <span>Type</span>

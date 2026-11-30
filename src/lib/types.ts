@@ -161,6 +161,8 @@ export interface BibleRead {
   /** Which daily-goal track this counts toward (see Settings.bible.tracks), if any. */
   track: string | null;
   notes: string;
+  /** Bible version read ("KJV", "ESV", …). Older entries have none. */
+  version?: string | null;
 }
 export type NewBibleRead = Omit<BibleRead, "id">;
 
@@ -260,6 +262,9 @@ export interface Settings {
   /** Foods you brought today, shown as one-tap buttons. */
   packed: { date: string; foodIds: string[] };
 
+  /** Show the "?" button for questions, ideas and problem reports. */
+  helpButton: boolean;
+
   bible: {
     /** Daily reading goals, e.g. 2 chapters in one book + 1 in another. */
     tracks: BibleTrack[];
@@ -310,6 +315,7 @@ export const DEFAULT_SETTINGS: Settings = {
   remindAgainTimes: 2,
   nutrition: { kcal: null, proteinMin: 150, carbsMax: null, sugarMax: 50, addedSugarMax: 25 },
   packed: { date: "", foodIds: [] },
+  helpButton: true,
   bible: {
     tracks: [
       { id: "a", name: "Main reading", chaptersPerDay: 2 },

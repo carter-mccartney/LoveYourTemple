@@ -9,6 +9,7 @@ import { getUsdaKey, setUsdaKey } from "../../lib/nutrition";
 import { chime, primeAudio, testAlarm } from "../../lib/alarm";
 import { enableAlerts, getPhoneAuto, getPhoneShortcut, getTimerPush, setPhoneAuto, setPhoneShortcut, setTimerPush, startPhoneTimer, syncPhoneAlerts } from "../../lib/timer";
 import { QuestionSettings } from "../bible/QuestionSettings";
+import { getTheme, setTheme, type Theme } from "../../lib/theme";
 
 type AnyRow = Record<string, unknown> & { id?: string };
 const noId = ({ id: _id, ...r }: AnyRow) => r;
@@ -16,7 +17,10 @@ const noId = ({ id: _id, ...r }: AnyRow) => r;
 export function SettingsView({ data, email, onImportExcel, toast }: { data: Data; email?: string; onImportExcel?: () => Promise<void>; toast: (t: Toast) => void }) {
   const [s, setS] = useState<Settings>(data.settings);
   const [newEx, setNewEx] = useState("");
-  const dirty = JSON.stringify(s) !== JSON.stringify(data.settings);
+  // Some sections save on their own right away (Bible questions, the help button); the form
+  // below only ever saves its own fields, so it can't undo those.
+  const live = (x: Settings): Settings => ({ ...x, bible: data.settings.bible, helpButton: data.settings.helpButton });
+  const dirty = JSON.stringify(live(s)) !== JSON.stringify(data.settings);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((p) => ({ ...p, [k]: v }));
   const setN = <K extends keyof Settings["nutrition"]>(k: K, v: string) => setS((p) => ({ ...p, nutrition: { ...p.nutrition, [k]: v === "" ? null : Number(v) } }));
   const mode = data.mode;
@@ -74,6 +78,8 @@ export function SettingsView({ data, email, onImportExcel, toast }: { data: Data
         )}
         {mode !== "local" && <PasswordBox toast={toast} />}
       </section>
+
+      <Appearance data={data} />
 
       <section className="card">
         <h2>Profile</h2>
@@ -281,7 +287,7 @@ export function SettingsView({ data, email, onImportExcel, toast }: { data: Data
           <button
             className="btn primary"
             onClick={async () => {
-              await data.saveSettings(s);
+              await data.saveSettings(live(s));
               toast({ msg: "Settings saved" });
             }}
           >
@@ -388,6 +394,50 @@ function PasswordBox({ toast }: { toast: (t: Toast) => void }) {
       {err && <p className="error-text">{err}</p>}
       <p className="hint">Optional. With a password you can sign in without waiting for an email. Forgot it? Sign in with an email code and set a new one here.</p>
     </form>
+  );
+}
+
+/** Light/dark (this device) and the "?" help button (your account). Both save right away. */
+function Appearance({ data }: { data: Data }) {
+  const [theme, setT] = useState<Theme>(getTheme);
+  return (
+    <section className="card">
+      <h2>Appearance & help</h2>
+      <div className="row wrap">
+        <div className="field">
+          <span>Theme (this device)</span>
+          <div className="seg">
+            {(
+              [
+                ["system", "Match system"],
+                ["light", "Light"],
+                ["dark", "Dark"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                className={theme === id ? "on" : ""}
+                onClick={() => {
+                  setT(id);
+                  setTheme(id);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <label className="check block" style={{ marginTop: 12 }}>
+        <input
+          type="checkbox"
+          checked={data.settings.helpButton}
+          onChange={(e) => data.saveSettings({ ...data.settings, helpButton: e.target.checked })}
+        />{" "}
+        Show the <strong>?</strong> button — ask a question, suggest an idea, or report something that isn't working (with a marked-up
+        screenshot and a voice note)
+      </label>
+    </section>
   );
 }
 

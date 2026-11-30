@@ -6,6 +6,7 @@ import { chapterEquivalents, dailyGoal } from "../../lib/bible/progress";
 import { BarChart } from "../../components/BarChart";
 import { Stat } from "../../components/Stat";
 import { ReadEditor } from "./ReadEditor";
+import { ReadingWatch } from "./Watch";
 import { ReadList } from "./Today";
 import { fmtChapters } from "./shared";
 
@@ -90,6 +91,7 @@ export function BibleLog({ data }: { data: Data }) {
         <h1 className="grow">Reading log</h1>
         <button className="btn primary" onClick={() => setEditing("new")}>+ Log reading</button>
       </div>
+      <ReadingWatch data={data} idle />
 
       {reads.length === 0 ? (
         <section className="card">

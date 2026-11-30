@@ -8,13 +8,14 @@ import { go } from "../../lib/router";
 import { Stat } from "../../components/Stat";
 import { ReadEditor } from "./ReadEditor";
 import { ReadList } from "./Today";
-import { PeriodToggle, TierLegend, periodLabel, tierClass, useCoverage, type Period } from "./shared";
+import { PeriodToggle, TierLegend, VersionFilter, periodLabel, tierClass, useCoverage, type Period } from "./shared";
 
 const pctText = (p: number) => (p > 0 && p < 0.01 ? "<1%" : `${Math.floor(p * 100)}%`);
 
 export function BibleProgress({ data, path }: { data: Data; path: string[] }) {
   const [period, setPeriod] = useState<Period>("period");
-  const { counts } = useCoverage(data, period);
+  const [version, setVersion] = useState("");
+  const { counts } = useCoverage(data, period, version);
   const hwp = data.settings.bible.hebrewsWithPaul;
   const [sectionId, bookName] = path;
   const section = SECTIONS.find((s) => s.id === sectionId);
@@ -32,6 +33,7 @@ export function BibleProgress({ data, path }: { data: Data; path: string[] }) {
         )}
         {bk && <> › {bk.name}</>}
       </nav>
+      <VersionFilter data={data} value={version} onChange={setVersion} />
       <PeriodToggle data={data} period={period} onChange={setPeriod} />
     </div>
   );
@@ -59,7 +61,10 @@ export function BibleProgress({ data, path }: { data: Data; path: string[] }) {
       <section className="card">
         <div className="progress-head">
           <div>
-            <div className="eyebrow">Whole Bible · {periodLabel(data, period)}</div>
+            <div className="eyebrow">
+              Whole Bible · {periodLabel(data, period)}
+              {version && ` · ${version === "-" ? "version not set" : version}`}
+            </div>
             <div className="hero">{pctText(all.pct)}</div>
           </div>
         </div>

@@ -7,7 +7,8 @@ import { TOTAL_CHAPTERS, fmtRef, type Ref } from "../../lib/bible/canon";
 import { chapterEquivalents, chaptersFrom, chaptersSince, dailyGoal, dayTotals, nextInTrack, readRef, readsOn, streak } from "../../lib/bible/progress";
 import { Modal } from "../../components/Modal";
 import { Stat } from "../../components/Stat";
-import { ReadEditor } from "./ReadEditor";
+import { ReadEditor, lastVersion } from "./ReadEditor";
+import { ReadingWatch } from "./Watch";
 import { BookSelect, fmtChapters } from "./shared";
 import { go } from "../../lib/router";
 
@@ -47,6 +48,7 @@ export function BibleToday({ data, toast }: { data: Data; toast: (t: Toast) => v
       kind: "read",
       track,
       notes: "",
+      version: lastVersion(data),
     };
     const added = await data.insert("bible_reads", [row]);
     if (added?.[0]) toast({ msg: `Logged ${fmtRef(ref)}`, action: { label: "Add notes", run: () => setEditing({ read: added[0] }) } });
@@ -54,6 +56,7 @@ export function BibleToday({ data, toast }: { data: Data; toast: (t: Toast) => v
 
   return (
     <div className="stack">
+      <ReadingWatch data={data} idle />
       <section className="card">
         <div className="progress-head">
           <div>
@@ -190,6 +193,7 @@ export function ReadList({ reads, onEdit, showDate }: { reads: BibleRead[]; onEd
           <span className="grow">
             <strong>{fmtRef(readRef(r))}</strong>
             {r.kind !== "read" && <span className="pill">{r.kind}</span>}
+            {r.version && <span className="pill">{r.version}</span>}
             {r.notes && <span className="read-notes">{r.notes}</span>}
           </span>
           <span className="muted small">

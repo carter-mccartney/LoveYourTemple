@@ -8,6 +8,7 @@ import { BibleLog } from "./Log";
 import { BibleMemorize } from "./Memorize";
 import { BibleQuiz } from "./Quiz";
 import { BooksApp } from "./Books";
+import { ReadingWatch } from "./Watch";
 
 const TABS = [
   { id: "today", label: "Today" },
@@ -29,6 +30,7 @@ export function BibleApp({ data, path, toast }: { data: Data; path: string[]; to
           <code>supabase/schema.sql</code> (also in SETUP-CHECKLIST.md). Until then, Bible entries can't be saved to your account.
         </section>
       )}
+      {tab !== "today" && tab !== "log" && <ReadingWatch data={data} />}
       {tab === "today" && <BibleToday data={data} toast={toast} />}
       {tab === "progress" && <BibleProgress data={data} path={path.slice(1)} />}
       {tab === "log" && <BibleLog data={data} />}

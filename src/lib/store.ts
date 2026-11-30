@@ -102,6 +102,25 @@ function must<T>(res: { data: T | null; error: { message: string } | null }): T 
   return res.data as T;
 }
 
+/**
+ * Run a write; if the database doesn't have one of the columns yet (a newer app version before
+ * its SQL was run), leave that field out and try again rather than failing the whole save.
+ */
+async function tolerant<R extends { error: { message: string } | null }>(rows: object[], run: (rows: object[]) => PromiseLike<R>): Promise<R> {
+  let res = await run(rows);
+  for (let i = 0; i < 4 && res.error; i++) {
+    const col = /Could not find the '(\w+)' column/.exec(res.error.message)?.[1];
+    if (!col) break;
+    console.warn(`Database has no "${col}" column yet; saving without it.`);
+    rows = rows.map((r) => {
+      const { [col]: _drop, ...rest } = r as Record<string, unknown>;
+      return rest;
+    });
+    res = await run(rows);
+  }
+  return res;
+}
+
 const strip = <T extends object>(r: T) => {
   const { user_id: _u, created_at: _c, ...rest } = r as Record<string, unknown>;
   return rest as unknown as T;
@@ -123,12 +142,13 @@ export function cloudStore(userId: string): DataStore {
     async insert(c, rows) {
       const out: unknown[] = [];
       for (let i = 0; i < rows.length; i += 500) {
-        out.push(...(must(await db.from(TABLE[c]).insert(rows.slice(i, i + 500) as never).select("*")) as object[]).map(strip));
+        const res = await tolerant(rows.slice(i, i + 500) as object[], (part) => db.from(TABLE[c]).insert(part as never).select("*"));
+        out.push(...(must(res) as object[]).map(strip));
       }
       return out as Row<typeof c>[];
     },
     async update(c, id, patch) {
-      must(await db.from(TABLE[c]).update(patch as never).eq("id", id));
+      must(await tolerant([patch], ([p]) => db.from(TABLE[c]).update(p as never).eq("id", id)));
     },
     async remove(c, ids) {
       must(await db.from(TABLE[c]).delete().in("id", ids));
