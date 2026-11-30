@@ -6,6 +6,7 @@ import { useData } from "./lib/useData";
 import type { NewGoal, NewSet, Settings } from "./lib/types";
 import { go, useRoute } from "./lib/router";
 import { myCrews, notify, subscribeCrew } from "./lib/crew";
+import { composeLater, watchInbox } from "./lib/together";
 import { addMinutes, autoPhoneTimer, ensurePushRegistered, getPhoneShortcut, getTimer, markFired, pullRemoteTimer, setReminderPrefs, setTimerUser, showTimerNotification, startPhoneTimer, syncPhoneAlerts, useRestTimer, watchRemoteTimer } from "./lib/timer";
 import { alarmPlannedFor, cancelAlarm, chime, primeAudio, scheduleAlarm, stopRinging } from "./lib/alarm";
 import { fmtCountdown, logHabitSet, nextReps } from "./apps/pushups/Today";
@@ -235,6 +236,27 @@ function Shell({ userId, email }: { userId?: string; email?: string }) {
     return () => off?.();
   }, [userId]);
 
+  // Bible together: a crewmate's note arrives while the app is open; and after you log a reading.
+  useEffect(() => {
+    if (!userId || !supabase) return;
+    const db = supabase;
+    const offInbox = watchInbox(userId, async (n) => {
+      const { data: who } = await db.from("profiles").select("display_name").eq("id", n.from_user).maybeSingle();
+      const title = `${who?.display_name || "A friend"}: ${n.message}`;
+      setToast({ msg: n.ref ? `${title} · ${n.ref}` : title, action: { label: "Open", run: () => go("bible", "together") } });
+      notify({ userId: n.from_user, title: `${who?.display_name || "A friend"} is cheering you on`, body: n.ref ? `${n.message} · ${n.ref}` : n.message, url: "#/bible/together" });
+    });
+    const onRead = (e: Event) => {
+      const ref = (e as CustomEvent<string>).detail;
+      setToast({ msg: `Logged ${ref}`, action: { label: "Encourage your crew", run: () => composeLater(ref, `I just read ${ref}. Read with me today?`) } });
+    };
+    window.addEventListener("lyt:read-logged", onRead);
+    return () => {
+      offInbox();
+      window.removeEventListener("lyt:read-logged", onRead);
+    };
+  }, [userId, setToast]);
+
   // A tapped notification asks the open app to navigate (see public/sw.js).
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -319,7 +341,7 @@ function Shell({ userId, email }: { userId?: string; email?: string }) {
             {app === "body" && <BodyApp data={data} toast={setToast} />}
             {app === "bible" && (
               <Suspense fallback={<p className="center muted">Loading…</p>}>
-                <BibleApp data={data} path={route.slice(1)} toast={setToast} />
+                <BibleApp data={data} path={route.slice(1)} toast={setToast} userId={userId} />
               </Suspense>
             )}
             {app === "settings" && <SettingsView data={data} email={email} onImportExcel={excelHistory && importExcel} toast={setToast} />}

@@ -72,6 +72,8 @@ export function ReadEditor({
     const ok = read ? (await data.update("bible_reads", read.id, row), true) : !!(await data.insert("bible_reads", [row]));
     setBusy(false);
     if (ok) onSaved?.();
+    // A new reading: App offers "Encourage your crew" (cloud mode).
+    if (ok && !read) window.dispatchEvent(new CustomEvent("lyt:read-logged", { detail: fmtRef(toRef(row)) }));
     onClose();
   }
 

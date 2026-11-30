@@ -16,6 +16,8 @@ export interface Member {
   display_name: string | null;
   share_workouts: boolean;
   share_food: boolean;
+  /** Shares Bible reading, Challenge answers and memory verses (Bible → Together). */
+  share_bible?: boolean;
   settings: Settings;
 }
 
@@ -37,7 +39,8 @@ export async function myCrews(): Promise<{ crews: Crew[]; members: Record<string
     user_id: string;
   }[];
   const ids = [...new Set(links.map((l) => l.user_id))];
-  const profiles = must(await db().from("profiles").select("id, display_name, share_workouts, share_food, settings").in("id", ids)) as (Omit<Member, "settings"> & { settings: Partial<Settings> })[];
+  // "*" so a database without the newest columns (e.g. share_bible) still loads.
+  const profiles = must(await db().from("profiles").select("*").in("id", ids)) as (Omit<Member, "settings"> & { settings: Partial<Settings> })[];
   const byId = new Map(profiles.map((p) => [p.id, { ...p, settings: withDefaults(p.settings) }]));
   const members: Record<string, Member[]> = {};
   for (const l of links) {
@@ -59,15 +62,16 @@ export async function leaveCrew(crewId: string, userId: string) {
   must(await db().from("crew_members").delete().eq("crew_id", crewId).eq("user_id", userId));
 }
 
-export async function setSharing(userId: string, patch: { share_workouts?: boolean; share_food?: boolean }) {
+export async function setSharing(userId: string, patch: { share_workouts?: boolean; share_food?: boolean; share_bible?: boolean }) {
   must(await db().from("profiles").update(patch).eq("id", userId));
 }
 
 export async function myProfile(userId: string) {
-  return must(await db().from("profiles").select("display_name, share_workouts, share_food").eq("id", userId).maybeSingle()) as {
+  return must(await db().from("profiles").select("*").eq("id", userId).maybeSingle()) as {
     display_name: string | null;
     share_workouts: boolean;
     share_food: boolean;
+    share_bible?: boolean;
   } | null;
 }
 

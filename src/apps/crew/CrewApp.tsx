@@ -38,7 +38,7 @@ function CrewHome({ data, userId, toast }: { data: Data; userId: string; toast: 
   const [crews, setCrews] = useState<Crew[]>([]);
   const [members, setMembers] = useState<Record<string, Member[]>>({});
   const [today, setToday] = useState<WorkoutSet[]>([]);
-  const [profile, setProfile] = useState<{ share_workouts: boolean; share_food: boolean } | null>(null);
+  const [profile, setProfile] = useState<{ share_workouts: boolean; share_food: boolean; share_bible?: boolean } | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -178,6 +178,14 @@ function CrewHome({ data, userId, toast }: { data: Data; userId: string; toast: 
         <label className="check block">
           <input type="checkbox" checked={profile?.share_food ?? false} onChange={(e) => run(() => setSharing(userId, { share_food: e.target.checked }), "Updated")} />{" "}
           Food log
+        </label>
+        <label className="check block">
+          <input
+            type="checkbox"
+            checked={profile?.share_bible ?? false}
+            onChange={(e) => run(() => setSharing(userId, { share_bible: e.target.checked }), "Updated")}
+          />{" "}
+          Bible reading, Challenge answers and memory verses (see Bible → Together)
         </label>
       </section>
 

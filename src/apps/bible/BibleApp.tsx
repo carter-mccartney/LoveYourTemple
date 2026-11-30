@@ -9,6 +9,7 @@ import { BibleMemorize } from "./Memorize";
 import { BibleQuiz } from "./Quiz";
 import { BooksApp } from "./Books";
 import { ReadingWatch } from "./Watch";
+import { BibleTogether } from "./Together";
 
 const TABS = [
   { id: "today", label: "Today" },
@@ -16,10 +17,11 @@ const TABS = [
   { id: "log", label: "Log" },
   { id: "memorize", label: "Memorize" },
   { id: "quiz", label: "Challenge" },
+  { id: "together", label: "Together" },
   { id: "books", label: "Books" },
 ];
 
-export function BibleApp({ data, path, toast }: { data: Data; path: string[]; toast: (t: Toast) => void }) {
+export function BibleApp({ data, path, toast, userId }: { data: Data; path: string[]; toast: (t: Toast) => void; userId?: string }) {
   const tab = TABS.some((t) => t.id === path[0]) ? path[0] : "today";
   return (
     <>
@@ -36,6 +38,7 @@ export function BibleApp({ data, path, toast }: { data: Data; path: string[]; to
       {tab === "log" && <BibleLog data={data} />}
       {tab === "memorize" && <BibleMemorize data={data} toast={toast} />}
       {tab === "quiz" && <BibleQuiz data={data} toast={toast} />}
+      {tab === "together" && <BibleTogether data={data} userId={userId} toast={toast} />}
       {tab === "books" && <BooksApp data={data} toast={toast} />}
     </>
   );

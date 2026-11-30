@@ -41,7 +41,8 @@ const saveLocal = (h: Answered[]) => {
   }
 };
 
-const signedIn = async () => !!supabase && !!(await supabase.auth.getSession()).data.session;
+const me = async () => (supabase ? ((await supabase.auth.getSession()).data.session?.user.id ?? null) : null);
+const signedIn = async () => !!(await me());
 
 const toRow = (a: Answered) => ({
   id: a.id,
@@ -116,6 +117,7 @@ export async function syncHistory(): Promise<Answered[]> {
   const { data, error } = await supabase!
     .from("quiz_answers")
     .select("id, answered_at, cat, prompt, quote, given, answer, grade, ref, explain, link")
+    .eq("user_id", (await me())!) // crewmates' answers are readable too, once they share
     .order("answered_at", { ascending: false })
     .limit(MAX);
   if (error) return loadHistory();
@@ -128,7 +130,8 @@ export async function syncHistory(): Promise<Answered[]> {
 
 export async function clearHistory() {
   saveLocal([]);
-  if (await signedIn()) await supabase!.from("quiz_answers").delete().gte("answered_at", "1900-01-01");
+  const id = await me();
+  if (id) await supabase!.from("quiz_answers").delete().eq("user_id", id);
 }
 
 export const historySynced = signedIn;

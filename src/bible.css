@@ -195,3 +195,66 @@ tr.on td { background: var(--accent-soft); }
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
+
+/* Bible together */
+.note-card {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.note-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.note-row:first-child {
+  border-top: 0;
+}
+.note-row.unread strong::before {
+  content: "● ";
+  color: var(--accent);
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.table.board td,
+.table.board th {
+  vertical-align: top;
+  white-space: nowrap;
+}
+.mini-bar {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  min-width: 56px;
+  background: var(--surface-2);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.mini-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 99px;
+}
+.race-row .bar {
+  margin: 4px 0 2px;
+}
+details.person {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+details.person summary {
+  cursor: pointer;
+}
+.passage-text {
+  max-height: 55vh;
+  overflow-y: auto;
+  line-height: 1.7;
+}
+.passage-text sup {
+  color: var(--muted);
+  margin-right: 2px;
+}

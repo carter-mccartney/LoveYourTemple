@@ -9,6 +9,7 @@ import { Modal } from "../../components/Modal";
 import { Stat } from "../../components/Stat";
 import { ReadEditor, lastVersion } from "./ReadEditor";
 import { ReadingWatch } from "./Watch";
+import { composeLater } from "../../lib/together";
 import { BookSelect, fmtChapters } from "./shared";
 import { go } from "../../lib/router";
 
@@ -51,7 +52,12 @@ export function BibleToday({ data, toast }: { data: Data; toast: (t: Toast) => v
       version: lastVersion(data),
     };
     const added = await data.insert("bible_reads", [row]);
-    if (added?.[0]) toast({ msg: `Logged ${fmtRef(ref)}`, action: { label: "Add notes", run: () => setEditing({ read: added[0] }) } });
+    if (added?.[0])
+      toast({
+        msg: `Logged ${fmtRef(ref)}`,
+        action: { label: "Add notes", run: () => setEditing({ read: added[0] }) },
+        action2: data.mode === "cloud" ? { label: "Encourage crew", run: () => composeLater(fmtRef(ref), `I just read ${fmtRef(ref)}. Read with me today?`) } : undefined,
+      });
   }
 
   return (
