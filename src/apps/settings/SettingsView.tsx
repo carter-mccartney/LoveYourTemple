@@ -437,6 +437,13 @@ function Appearance({ data }: { data: Data }) {
         Show the <strong>?</strong> button — ask a question, suggest an idea, or report something that isn't working (with a marked-up
         screenshot and a voice note)
       </label>
+      {data.mode === "cloud" ? (
+        <p className="hint">
+          <a href="#/requests">My requests and answers →</a>
+        </p>
+      ) : (
+        <p className="hint">Sending requests needs you to be signed in.</p>
+      )}
     </section>
   );
 }

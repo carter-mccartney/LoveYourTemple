@@ -1,13 +1,16 @@
-// Supabase Edge Function: push "Carter did 40 Push Ups · 160 today" to crewmates.
+// Supabase Edge Function: push notifications for things people do, sent by Database Webhooks.
+//   exercise_sets INSERT   → crewmates: "Carter did 40 Push Ups · 160 today"
+//   workouts UPDATE        → crewmates: "Carter finished: Upper body"
+//   encouragements INSERT  → the friend it's for: "Carter is cheering you on · Read with me? · Psalm 23"
+//   feedback INSERT        → the app owner (app_admins): "New idea from Carter"
+//   feedback UPDATE        → the person who asked, when the owner replies
 //
 // Wire-up (once):
 //   1. npx web-push generate-vapid-keys   → public + private key
 //   2. supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:you@example.com
 //   3. supabase functions deploy notify-crew --no-verify-jwt
-//   4. Dashboard → Database → Webhooks → new hook:
-//        table exercise_sets, event INSERT  → this function's URL
-//        table workouts,      event UPDATE  → this function's URL
-//      Add header  x-webhook-secret: <any long random string>, and
+//   4. Dashboard → Database → Webhooks: one hook per table/event above → this function, with
+//      header  x-webhook-secret: <any long random string>, and
 //      supabase secrets set WEBHOOK_SECRET=<same string>
 //   5. Put VITE_VAPID_PUBLIC_KEY=<public key> in the app's environment.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -22,13 +25,81 @@ interface Payload {
   record: Record<string, unknown>;
   old_record?: Record<string, unknown> | null;
 }
+interface Note {
+  title: string;
+  body: string;
+  url: string;
+  tag?: string;
+}
+
+const nameOf = async (id: string) => {
+  const { data } = await db.from("profiles").select("display_name").eq("id", id).maybeSingle();
+  return (data?.display_name as string | null) || "A friend";
+};
+const short = (s: unknown, n = 110) => {
+  const t = String(s ?? "").replace(/\s+/g, " ").trim();
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+/** Push to every device of these people; forget devices that unsubscribed. */
+async function sendTo(userIds: string[], note: Note): Promise<Response> {
+  if (!userIds.length) return new Response("nobody to tell");
+  const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", userIds);
+  const msg = JSON.stringify(note);
+  const results = await Promise.allSettled(
+    (subs ?? []).map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg)),
+  );
+  const dead = (subs ?? []).filter((_, i) => {
+    const res = results[i];
+    return res.status === "rejected" && [404, 410].includes((res.reason as { statusCode?: number }).statusCode ?? 0);
+  });
+  if (dead.length) await db.from("push_subscriptions").delete().in("endpoint", dead.map((d) => d.endpoint));
+  return new Response(`sent ${results.filter((x) => x.status === "fulfilled").length}/${results.length}`);
+}
+
+/** Everyone who shares a crew with this person, except themselves. */
+async function crewmatesOf(userId: string): Promise<string[] | null> {
+  const { data: crews } = await db.from("crew_members").select("crew_id").eq("user_id", userId);
+  const crewIds = (crews ?? []).map((c) => c.crew_id);
+  if (!crewIds.length) return null;
+  const { data: mates } = await db.from("crew_members").select("user_id").in("crew_id", crewIds).neq("user_id", userId);
+  return [...new Set((mates ?? []).map((m) => m.user_id as string))];
+}
+
+const KIND: Record<string, string> = { idea: "idea", question: "question", problem: "problem report" };
 
 Deno.serve(async (req) => {
   if (req.headers.get("x-webhook-secret") !== Deno.env.get("WEBHOOK_SECRET")) return new Response("forbidden", { status: 403 });
   const p = (await req.json()) as Payload;
   const r = p.record;
-  const userId = r.user_id as string;
 
+  // ---- A note from a friend ----
+  if (p.table === "encouragements" && p.type === "INSERT") {
+    const from = await nameOf(r.from_user as string);
+    return sendTo([r.to_user as string], {
+      title: `${from} is cheering you on`,
+      body: r.ref ? `${short(r.message)} · ${r.ref}` : short(r.message),
+      url: "#/bible/together",
+      tag: `note-${r.from_user}`,
+    });
+  }
+
+  // ---- Help requests ----
+  if (p.table === "feedback") {
+    if (p.type === "INSERT") {
+      const { data: admins } = await db.from("app_admins").select("user_id");
+      const who = await nameOf(r.user_id as string);
+      const to = (admins ?? []).map((a) => a.user_id as string).filter((id) => id !== r.user_id);
+      return sendTo(to, { title: `New ${KIND[r.kind as string] ?? "request"} from ${who}`, body: short(r.message) || "Tap to see the screenshot", url: `#/requests/${r.id}` });
+    }
+    if (p.type === "UPDATE" && r.reply && r.reply !== p.old_record?.reply) {
+      return sendTo([r.user_id as string], { title: "You've got a reply", body: short(r.reply), url: `#/requests/${r.id}` });
+    }
+    return new Response("skip");
+  }
+
+  // ---- Crew activity ----
+  const userId = r.user_id as string;
   const { data: who } = await db.from("profiles").select("display_name, share_workouts").eq("id", userId).maybeSingle();
   const name = who?.display_name ?? "A crewmate";
   let title: string;
@@ -56,25 +127,8 @@ Deno.serve(async (req) => {
     return new Response("skip");
   }
 
-  // Everyone who shares a crew with this person, except themselves.
-  const { data: crews } = await db.from("crew_members").select("crew_id").eq("user_id", userId);
-  const crewIds = (crews ?? []).map((c) => c.crew_id);
-  if (!crewIds.length) return new Response("no crew");
-  const { data: mates } = await db.from("crew_members").select("user_id").in("crew_id", crewIds).neq("user_id", userId);
-  const mateIds = [...new Set((mates ?? []).map((m) => m.user_id))];
-  if (!mateIds.length) return new Response("no crewmates");
-  const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", mateIds);
-
-  const msg = JSON.stringify({ title, body, url: `#/crew/${userId}`, tag: `crew-${userId}` });
-  const results = await Promise.allSettled(
-    (subs ?? []).map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg)),
-  );
-  // Clean up devices that unsubscribed (410 Gone / 404).
-  const dead = (subs ?? []).filter((_, i) => {
-    const res = results[i];
-    return res.status === "rejected" && [404, 410].includes((res.reason as { statusCode?: number }).statusCode ?? 0);
-  });
-  if (dead.length) await db.from("push_subscriptions").delete().in("endpoint", dead.map((d) => d.endpoint));
-
-  return new Response(`sent ${results.filter((x) => x.status === "fulfilled").length}/${results.length}`);
+  const mates = await crewmatesOf(userId);
+  if (!mates) return new Response("no crew");
+  if (!mates.length) return new Response("no crewmates");
+  return sendTo(mates, { title, body, url: `#/crew/${userId}`, tag: `crew-${userId}` });
 });

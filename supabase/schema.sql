@@ -561,6 +561,9 @@ create policy "feedback upload own" on storage.objects for insert to authenticat
 drop policy if exists "feedback read own or owner" on storage.objects;
 create policy "feedback read own or owner" on storage.objects for select to authenticated
   using (bucket_id = 'feedback' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+drop policy if exists "feedback delete own or owner" on storage.objects;
+create policy "feedback delete own or owner" on storage.objects for delete to authenticated
+  using (bucket_id = 'feedback' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
 
 -- ---------- Rest-timer push reminders (optional) ----------
 -- After deploying supabase/functions/send-reminders, schedule it every minute.
