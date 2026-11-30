@@ -258,3 +258,25 @@ details.person summary {
   color: var(--muted);
   margin-right: 2px;
 }
+
+/* Encouragement board: who's leading a column (green), nothing yet (red) */
+.table.board td.lead {
+  background: var(--good-soft);
+  color: var(--good);
+  font-weight: 600;
+}
+.table.board td.lead .mini-bar > span {
+  background: var(--good);
+}
+.table.board td.zero {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.lead-key {
+  color: var(--good);
+  font-weight: 600;
+}
+.zero-key {
+  color: var(--bad);
+  font-weight: 600;
+}

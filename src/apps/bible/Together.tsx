@@ -257,14 +257,19 @@ const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `
 function Scoreboard({ people, stats, period, setPeriod }: { people: Mate[]; stats: BibleStats; period: Period; setPeriod: (p: Period) => void }) {
   const rows = useMemo(() => rowsFor(people, stats, periodStart(period)), [people, stats, period]);
   const max = (k: keyof Omit<Row, "p">) => Math.max(1, ...rows.map((r) => r[k] as number));
-  const cell = (r: Row, k: keyof Omit<Row, "p">, text: string) => (
-    <td className="num">
-      <div>{text}</div>
-      <span className="mini-bar">
-        <span style={{ width: `${((r[k] as number) / max(k)) * 100}%` }} />
-      </span>
-    </td>
-  );
+  // Green: leading that column (ties all get it; only with 2+ people). Red: none yet, for reading and time.
+  const cell = (r: Row, k: keyof Omit<Row, "p">, text: string, zeroIsRed = false) => {
+    const v = r[k] as number;
+    const tone = v === 0 && zeroIsRed ? "zero" : rows.length > 1 && v > 0 && v === max(k) ? "lead" : "";
+    return (
+      <td className={`num ${tone}`} title={tone === "lead" ? "Leading" : tone === "zero" ? "None yet" : undefined}>
+        <div>{text}</div>
+        <span className="mini-bar">
+          <span style={{ width: `${(v / max(k)) * 100}%` }} />
+        </span>
+      </td>
+    );
+  };
   return (
     <section className="card">
       <div className="row wrap">
@@ -277,7 +282,10 @@ function Scoreboard({ people, stats, period, setPeriod }: { people: Mate[]; stat
           ))}
         </div>
       </div>
-      <p className="hint">Cheering each other on — every chapter counts, whoever reads it.</p>
+      <p className="hint">
+        Cheering each other on — every chapter counts, whoever reads it. <span className="lead-key">Green</span> is leading that column;{" "}
+        <span className="zero-key">red</span> means no reading or time yet.
+      </p>
       <div className="table-scroll">
         <table className="table board">
           <thead>
@@ -299,10 +307,11 @@ function Scoreboard({ people, stats, period, setPeriod }: { people: Mate[]; stat
                     {r.days} day{r.days === 1 ? "" : "s"} in the Word
                   </div>
                 </td>
-                {cell(r, "chapters", `${fmtChapters(r.chapters)} ch`)}
-                {cell(r, "minutes", fmtMin(r.minutes))}
+                {cell(r, "chapters", `${fmtChapters(r.chapters)} ch`, true)}
+                {cell(r, "minutes", fmtMin(r.minutes), true)}
                 {cell(r, "right", r.answered ? `${r.right} of ${r.answered}` : "—")}
-                {cell(r, "added", `${r.added} added · ${r.memorized} known`)}
+                {/* All time: most verses known by heart; otherwise most verses taken on in that period. */}
+                {cell(r, period === "all" ? "memorized" : "added", `${r.added} added · ${r.memorized} known`)}
               </tr>
             ))}
           </tbody>
