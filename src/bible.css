@@ -280,3 +280,23 @@ details.person summary {
   color: var(--bad);
   font-weight: 600;
 }
+
+/* Progress by version */
+.version-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.version-row.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

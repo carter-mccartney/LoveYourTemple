@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Data } from "../../lib/useData";
 import type { BibleRead, NewBibleRead } from "../../lib/types";
 import { BOOKS, BOOK_OFFSET, CHAPTER_OFFSET, SECTIONS, TOTAL_CHAPTERS, book, booksIn, refSpan, sectionOf, type Book, type SectionId } from "../../lib/bible/canon";
@@ -9,6 +9,9 @@ import { Stat } from "../../components/Stat";
 import { ReadEditor } from "./ReadEditor";
 import { ReadList } from "./Today";
 import { PeriodToggle, TierLegend, VersionFilter, periodLabel, tierClass, useCoverage, type Period } from "./shared";
+import { HebrewsToggle } from "./QuestionSettings";
+import { coverage, periodStart } from "../../lib/bible/progress";
+import { TOTAL_VERSES } from "../../lib/bible/canon";
 
 const pctText = (p: number) => (p > 0 && p < 0.01 ? "<1%" : `${Math.floor(p * 100)}%`);
 
@@ -75,9 +78,16 @@ export function BibleProgress({ data, path }: { data: Data; path: string[] }) {
           <Stat label="Old / New Testament" value={`${pctText(ot.pct)} / ${pctText(nt.pct)}`} />
         </div>
 
-        <h3 style={{ marginTop: 16 }}>By section</h3>
+        <div className="row wrap" style={{ marginTop: 16 }}>
+          <h3 className="grow" style={{ margin: 0 }}>
+            By section
+          </h3>
+          <HebrewsToggle data={data} />
+        </div>
         <SectionBar counts={counts} hwp={hwp} />
       </section>
+
+      <ByVersion data={data} period={period} active={version} onPick={setVersion} />
 
       <section className="card">
         <div className="row wrap">
@@ -346,3 +356,48 @@ function ChapterDetail({ data, b, chapter, counts, onLog }: { data: Data; b: Boo
 
 export const bookName = (n: number) => book(n).name;
 export const openBook = (b: Book, hwp: boolean) => go("bible", "progress", sectionOf(b, hwp), String(b.n));
+
+/** How far you've read in each version (and all together), for the chosen period. Tap one to filter the page. */
+function ByVersion({ data, period, active, onPick }: { data: Data; period: Period; active: string; onPick: (v: string) => void }) {
+  const since = periodStart(data.settings, period);
+  const rows = useMemo(() => {
+    const keys = [...new Set(data.bible_reads.map((r) => r.version ?? "-"))].sort();
+    const pct = (reads: BibleRead[]) => {
+      const c = coverage(reads, since);
+      let n = 0;
+      for (let i = 0; i < c.length; i++) if (c[i]) n++;
+      return n / TOTAL_VERSES;
+    };
+    return [
+      { key: "", label: "All versions together", pct: pct(data.bible_reads), sessions: data.bible_reads.length },
+      ...keys.map((k) => {
+        const reads = data.bible_reads.filter((r) => (r.version ?? "-") === k);
+        return { key: k, label: k === "-" ? "Version not set (older entries)" : `${k} — ${versionInfo(k).name}`, pct: pct(reads), sessions: reads.length };
+      }),
+    ];
+  }, [data.bible_reads, since?.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <section className="card">
+      <h2>By version</h2>
+      <p className="hint" style={{ marginTop: 0 }}>
+        Pick the version when you log a reading (the Version box in the log form). Tap a row to see the map and books for just that version.
+      </p>
+      <div className="stack tight">
+        {rows.map((r) => (
+          <button key={r.key || "all"} className={`version-row ${active === r.key ? "on" : ""}`} onClick={() => onPick(r.key)}>
+            <span className="row">
+              <strong className="grow">{r.label}</strong>
+              <span className="num">{pctText(r.pct)}</span>
+            </span>
+            <span className="bar thin">
+              <span style={{ display: "block", height: "100%", width: `${r.pct * 100}%`, background: "var(--accent)", borderRadius: 99 }} />
+            </span>
+            <span className="muted small">
+              {r.sessions} reading{r.sessions === 1 ? "" : "s"}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

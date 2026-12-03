@@ -23,6 +23,14 @@ let current: Scheduled | null = null;
 
 function audio(): AudioContext | null {
   if (!ctx) {
+    // iPhone treats web sound as "ambient" — silenced by the ring/silent switch — unless the page
+    // says it's playback, like a music app (Safari 17+). An alarm should be heard.
+    try {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = "playback";
+    } catch {
+      /* older Safari: the silent switch still applies */
+    }
     try {
       ctx = new AudioContext();
     } catch {

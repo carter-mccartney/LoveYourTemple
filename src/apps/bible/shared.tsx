@@ -19,7 +19,7 @@ export function useCoverage(data: Data, period: Period, version = "") {
 /** All versions, or one: only the versions you've actually logged are offered. */
 export function VersionFilter({ data, value, onChange }: { data: Data; value: string; onChange: (v: string) => void }) {
   const used = [...new Set(data.bible_reads.map((r) => r.version ?? "-"))].sort();
-  if (used.length < 2 && !value) return null;
+  if (!used.length) return null;
   return (
     <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Bible version" style={{ width: "auto" }}>
       <option value="">All versions</option>

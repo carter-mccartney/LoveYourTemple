@@ -67,6 +67,20 @@ export function OutsideToggle({ data }: { data: Data }) {
   );
 }
 
+/** Hebrews' author isn't named in the text: count it with Paul's letters, or with the general letters. */
+export function HebrewsToggle({ data }: { data: Data }) {
+  return (
+    <div className="seg" role="group" aria-label="Where Hebrews goes">
+      <button className={data.settings.bible.hebrewsWithPaul ? "on" : ""} onClick={() => saveBible(data, { hebrewsWithPaul: true })}>
+        Hebrews with Paul's letters
+      </button>
+      <button className={!data.settings.bible.hebrewsWithPaul ? "on" : ""} onClick={() => saveBible(data, { hebrewsWithPaul: false })}>
+        With the general letters
+      </button>
+    </div>
+  );
+}
+
 /** Both settings together, for the Settings page and the Challenge. */
 export function QuestionSettings({ data }: { data: Data }) {
   return (
@@ -75,6 +89,11 @@ export function QuestionSettings({ data }: { data: Data }) {
       <VersionPicker data={data} />
       <h3 style={{ marginTop: 8 }}>Outside the Bible</h3>
       <OutsideToggle data={data} />
+      <h3 style={{ marginTop: 8 }}>Hebrews</h3>
+      <HebrewsToggle data={data} />
+      <p className="hint" style={{ margin: 0 }}>
+        Its author isn't named, so choose where it's grouped — in Progress sections and in “Which part of the Bible?” questions.
+      </p>
     </div>
   );
 }

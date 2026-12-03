@@ -99,17 +99,19 @@ export const topicOf = (n: Encouragement): Topic => n.topic ?? "bible";
 
 export async function sendEncouragement(to: string[], message: string, ref: string | null, topic: Topic = "bible") {
   // Bible notes leave the topic out, so they still send on a database without that column.
-  const { error } = await db()
-    .from("encouragements")
-    .insert(to.map((to_user) => (topic === "bible" ? { to_user, message, ref } : { to_user, message, ref, topic })));
-  if (error)
-    throw new Error(
-      /topic/.test(error.message)
-        ? "Run the Nov 30 SQL update in Supabase first (adds workout notes)."
-        : /encouragements/.test(error.message)
-          ? "Run the “Bible together” SQL in Supabase first."
-          : error.message,
-    );
+  const rows = to.map((to_user) => (topic === "bible" ? { to_user, message, ref } : { to_user, message, ref, topic }));
+  let { error } = await db().from("encouragements").insert(rows);
+  // Database not updated for workout notes yet: send it anyway (it shows with the Bible notes).
+  if (error && /topic/.test(error.message)) ({ error } = await db().from("encouragements").insert(to.map((to_user) => ({ to_user, message, ref }))));
+  if (error) {
+    console.warn("Sending a note failed:", error);
+    const why = /row-level security/i.test(error.message)
+      ? "You can only send notes to people in your crew."
+      : /encouragements|schema cache|does not exist/i.test(error.message)
+        ? "The database isn't set up for notes yet (run the latest SQL update in Supabase)."
+        : "";
+    throw new Error(`${why ? why + " " : ""}(${error.message})`);
+  }
 }
 
 /** Notes sent to you about one topic (newest first). */
