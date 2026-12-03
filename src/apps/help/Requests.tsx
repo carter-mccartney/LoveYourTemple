@@ -38,6 +38,25 @@ export function Requests({ id, toast }: { id?: string; toast: (t: Toast) => void
 
   const open = items.find((f) => f.id === id);
   if (id && open) return <Detail f={open} admin={admin} who={names[open.user_id]} toast={toast} onChanged={load} />;
+  if (id && !open)
+    return (
+      <div className="stack">
+        <button className="link" onClick={() => go("requests")}>
+          ← Requests
+        </button>
+        <section className="card">
+          <h2>Can't open this request</h2>
+          {admin ? (
+            <p style={{ margin: 0 }}>It may have been deleted.</p>
+          ) : (
+            <p style={{ margin: 0 }}>
+              Your account can only see its own requests. If you're the app owner, your account needs to be marked as the owner in the database
+              (the <code>app_admins</code> line in the latest SQL update) — then everyone's requests show up here.
+            </p>
+          )}
+        </section>
+      </div>
+    );
 
   const shown = filter === "open" ? items.filter((f) => !["done", "answered"].includes(f.status)) : items;
   return (

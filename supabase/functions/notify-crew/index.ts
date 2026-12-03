@@ -4,7 +4,10 @@
 //   encouragements INSERT  → the friend it's for: "Carter is cheering you on · Read with me? · Psalm 23"
 //                            (workout notes, topic = 'fitness', open the Crew screen instead)
 //   feedback INSERT        → the app owner (app_admins): "New idea from Carter"
-//   feedback UPDATE        → the person who asked, when the owner replies
+//   feedback UPDATE        → the person who asked, when the owner replies or marks it planned/done
+//   notifications INSERT   → push an update the app owner announced (kind 'update')
+// Every notification sent is also saved in the notifications table, so people can look back at
+// them in the app (the bell). Saving is best-effort: pushes still go out without that table.
 //
 // Wire-up (once):
 //   1. npx web-push generate-vapid-keys   → public + private key
@@ -42,9 +45,12 @@ const short = (s: unknown, n = 110) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
-/** Push to every device of these people; forget devices that unsubscribed. */
-async function sendTo(userIds: string[], note: Note): Promise<Response> {
+type Kind = "note" | "crew" | "request" | "reply" | "update";
+
+/** Save it in each person's notification list, then push to all their devices. */
+async function sendTo(userIds: string[], note: Note, kind: Kind, from: string | null = null, save = true): Promise<Response> {
   if (!userIds.length) return new Response("nobody to tell");
+  if (save) await db.from("notifications").insert(userIds.map((user_id) => ({ user_id, kind, title: note.title, body: note.body, url: note.url, from_user: from })));
   const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", userIds);
   const msg = JSON.stringify(note);
   const results = await Promise.allSettled(
@@ -83,7 +89,13 @@ Deno.serve(async (req) => {
       body: r.ref ? `${short(r.message, 160)} · ${r.ref}` : short(r.message, 160),
       url: fitness ? "#/crew" : "#/bible/together",
       tag: `note-${r.from_user}`,
-    });
+    }, "note", r.from_user as string);
+  }
+
+  // ---- An update the app owner announced (the row is already saved; just push it) ----
+  if (p.table === "notifications") {
+    if (p.type !== "INSERT" || r.kind !== "update") return new Response("skip");
+    return sendTo([r.user_id as string], { title: r.title as string, body: (r.body as string) || "", url: (r.url as string) || "#/notifications" }, "update", null, false);
   }
 
   // ---- Help requests ----
@@ -92,10 +104,23 @@ Deno.serve(async (req) => {
       const { data: admins } = await db.from("app_admins").select("user_id");
       const who = await nameOf(r.user_id as string);
       const to = (admins ?? []).map((a) => a.user_id as string).filter((id) => id !== r.user_id);
-      return sendTo(to, { title: `New ${KIND[r.kind as string] ?? "request"} from ${who}`, body: short(r.message) || "Tap to see the screenshot", url: `#/requests/${r.id}` });
+      return sendTo(to, { title: `New ${KIND[r.kind as string] ?? "request"} from ${who}`, body: short(r.message) || "Tap to see the screenshot", url: `#/requests/${r.id}` }, "request", r.user_id as string);
     }
     if (p.type === "UPDATE" && r.reply && r.reply !== p.old_record?.reply) {
-      return sendTo([r.user_id as string], { title: "You've got a reply", body: short(r.reply), url: `#/requests/${r.id}` });
+      return sendTo([r.user_id as string], { title: "You've got a reply", body: short(r.reply), url: `#/requests/${r.id}` }, "reply");
+    }
+    // Marked planned or done: let them know their idea is on the way, or in the app now.
+    if (p.type === "UPDATE" && r.status !== p.old_record?.status && (r.status === "planned" || r.status === "done")) {
+      const what = KIND[r.kind as string] ?? "request";
+      return sendTo(
+        [r.user_id as string],
+        {
+          title: r.status === "done" ? `Your ${what} is done ✨` : `Your ${what} is planned`,
+          body: short(r.message) || "Tap to see it",
+          url: `#/requests/${r.id}`,
+        },
+        "reply",
+      );
     }
     return new Response("skip");
   }
@@ -132,5 +157,5 @@ Deno.serve(async (req) => {
   const mates = await crewmatesOf(userId);
   if (!mates) return new Response("no crew");
   if (!mates.length) return new Response("no crewmates");
-  return sendTo(mates, { title, body, url: `#/crew/${userId}`, tag: `crew-${userId}` });
+  return sendTo(mates, { title, body, url: `#/crew/${userId}`, tag: `crew-${userId}` }, "crew", userId);
 });
