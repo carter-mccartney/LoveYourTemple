@@ -6,7 +6,7 @@ import type { Data } from "../../lib/useData";
 import type { MemoryVerse, NewMemoryVerse } from "../../lib/types";
 import { addDays, dayKey } from "../../lib/dates";
 import { BOOKS, book, fmtRef, parseRef, type Book } from "../../lib/bible/canon";
-import { VERSIONS, getVersionKey, loadBook, passageText, setVersionKey, versionInfo } from "../../lib/bible/text";
+import { VERSIONS, getVersionKey, passageText, randomVerse, setVersionKey, versionInfo } from "../../lib/bible/text";
 import { VersionPicker, quizVersions } from "./QuestionSettings";
 import { firstLetters, gradeVerse, type Grade, type WordDiff } from "../../lib/bible/compare";
 import { shuffle } from "../../lib/bible/questions";
@@ -381,14 +381,12 @@ async function makePuzzle(level: Level, source: "deck" | "bible", data: Data, ve
     text = v.text;
     version = v.version;
   } else {
-    b = BOOKS[Math.floor(Math.random() * 66)];
     version = versions[Math.floor(Math.random() * versions.length)];
-    const chapters = await loadBook(version, b.n);
-    chapter = 1 + Math.floor(Math.random() * chapters.length);
-    const vs = chapters[chapter - 1];
-    verse = 1 + Math.floor(Math.random() * vs.length);
-    text = vs[verse - 1];
-    if (!text) return makePuzzle(level, source, data, versions); // a verse this translation omits
+    const rv = await randomVerse(version);
+    b = book(rv.n);
+    chapter = rv.chapter;
+    verse = rv.verse;
+    text = rv.text;
   }
   if (level === "easy") {
     // Choices are the versions you've turned on (just one if only one is on — your call).

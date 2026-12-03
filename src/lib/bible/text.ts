@@ -1,7 +1,7 @@
 // Verse text. Public-domain versions ship with the app (public/bible/<version>/<book>.json,
 // loaded one book at a time). ESV and NLT come from their free APIs with your own keys,
 // saved on this device only. NKJV, NIV and The Message have no free API — paste the text.
-import { book, fmtRef, type Ref } from "./canon";
+import { BOOKS, book, fmtRef, type Ref } from "./canon";
 
 export interface VersionInfo {
   id: string;
@@ -128,4 +128,27 @@ async function fetchNlt(ref: Ref): Promise<string> {
   const text = (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
   if (!text) throw new Error("The NLT API returned no text for that reference.");
   return text;
+}
+
+/** Versions questions can use on this device: the built-in ones, plus ESV/NLT once you've added a key. */
+export const questionVersions = () => [...BUNDLED, ...VERSIONS.filter((v) => v.source === "api" && getVersionKey(v.id)).map((v) => v.id)];
+
+/** A random verse: [book number, chapter, verse, text]. Built-in versions come from the app; ESV/NLT from their API. */
+export async function randomVerse(version: string): Promise<{ n: number; chapter: number; verse: number; text: string }> {
+  for (let tries = 0; tries < 5; tries++) {
+    const b = BOOKS[Math.floor(Math.random() * BOOKS.length)];
+    if (BUNDLED.includes(version)) {
+      const chapters = await loadBook(version, b.n);
+      const c = Math.floor(Math.random() * chapters.length);
+      const v = Math.floor(Math.random() * chapters[c].length);
+      const text = chapters[c][v];
+      if (text) return { n: b.n, chapter: c + 1, verse: v + 1, text }; // else: a verse this translation omits
+      continue;
+    }
+    const chapter = 1 + Math.floor(Math.random() * b.chapters);
+    const verse = 1 + Math.floor(Math.random() * b.verses[chapter - 1]);
+    const text = await passageText(version, { book: b.n, chapter, verse, endChapter: chapter, endVerse: verse });
+    if (text) return { n: b.n, chapter, verse, text };
+  }
+  throw new Error(`Couldn't get a verse from ${version}.`);
 }

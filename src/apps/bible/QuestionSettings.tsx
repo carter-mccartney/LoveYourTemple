@@ -2,11 +2,12 @@
 // questions about pastors and authors (outside the Bible). Shown in Settings, the
 // Challenge and "Name that verse"; changes save right away.
 import type { Data } from "../../lib/useData";
-import { BUNDLED, versionInfo } from "../../lib/bible/text";
+import { questionVersions, versionInfo } from "../../lib/bible/text";
 
 /** The versions questions draw verses from (at least one). */
 export function quizVersions(data: Data): string[] {
-  const on = (data.settings.bible.quizVersions ?? []).filter((v) => BUNDLED.includes(v));
+  const avail = questionVersions();
+  const on = (data.settings.bible.quizVersions ?? []).filter((v) => avail.includes(v));
   return on.length ? on : ["KJV"];
 }
 
@@ -15,15 +16,16 @@ const saveBible = (data: Data, patch: Partial<Data["settings"]["bible"]>) =>
 
 export function VersionPicker({ data }: { data: Data }) {
   const on = quizVersions(data);
+  const avail = questionVersions();
   const toggle = (id: string) => {
     if (on.includes(id)) {
       if (on.length > 1) saveBible(data, { quizVersions: on.filter((v) => v !== id) });
-    } else saveBible(data, { quizVersions: BUNDLED.filter((v) => v === id || on.includes(v)) });
+    } else saveBible(data, { quizVersions: avail.filter((v) => v === id || on.includes(v)) });
   };
   return (
     <div className="stack tight">
       <div className="chips">
-        {BUNDLED.map((v) => {
+        {avail.map((v) => {
           const isOn = on.includes(v);
           const last = isOn && on.length === 1;
           return (
@@ -40,6 +42,11 @@ export function VersionPicker({ data }: { data: Data }) {
           );
         })}
       </div>
+      {avail.length === 6 && (
+        <p className="hint" style={{ margin: 0 }}>
+          ESV and NLT show up here once you add their free key (Bible → Memorize → Versions).
+        </p>
+      )}
       {on.length === 1 ? (
         <p className="hint warn-note">
           Only {on[0]} is on, so Easy “Which version?” questions have just one possible answer. Turn on more versions to make them a real test. We

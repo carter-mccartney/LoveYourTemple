@@ -1,7 +1,7 @@
 // Bible Challenge questions. Hand-written cards (checked against the text; references given)
 // plus generators that build endless questions from the Bible itself — no AI, no cost.
 import { BOOKS, SECTIONS, book, parseRef, sectionOf, type Book } from "./canon";
-import { loadBook } from "./text";
+import { randomVerse } from "./text";
 import type { CustomCard } from "../types";
 import { TEACHER_CARDS } from "./teachers";
 
@@ -364,12 +364,13 @@ function bookCard(hebrewsWithPaul: boolean, level: Level): QCard {
 const STOP = new Set("unto that which shall their there these those with from have hath were they them thee thou your shalt said upon when then also into will what because him his her them for and the".split(" "));
 
 async function verseCard(version: string, level: Level): Promise<QCard> {
-  const b = pick(BOOKS);
-  const chapters = await loadBook(version, b.n);
-  const c = Math.floor(Math.random() * chapters.length);
-  const v = Math.floor(Math.random() * chapters[c].length);
-  const t = chapters[c][v];
-  if (!t) return verseCard(version, level); // a verse this translation omits
+  // ESV/NLT come from their API; if that fails (offline, key removed), use KJV for this one.
+  const rv = await randomVerse(version).catch(() => (version === "KJV" ? Promise.reject(new Error("Couldn't load a verse.")) : null));
+  if (!rv) return verseCard("KJV", level);
+  const b = book(rv.n);
+  const c = rv.chapter - 1;
+  const v = rv.verse - 1;
+  const t = rv.text;
   const ref = `${b.name} ${c + 1}:${v + 1}`;
   const kind = Math.floor(Math.random() * 3);
   const id = `gen-verse-${kind}-${b.n}-${c}-${v}`;
