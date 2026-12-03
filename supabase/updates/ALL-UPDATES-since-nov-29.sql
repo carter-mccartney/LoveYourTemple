@@ -153,4 +153,10 @@ end $$;
 grant execute on function public.announce(text, text, text, uuid) to authenticated;
 
 -- Make the API notice the new tables and columns right away.
+-- ---------- Food: ingredient list and processing level, for ingredient warnings ----------
+alter table public.foods
+  add column if not exists ingredients text,
+  add column if not exists nova smallint,
+  add column if not exists additives text[];
+
 notify pgrst, 'reload schema';

@@ -93,7 +93,7 @@ async function fetchRetry(url: string, source: string): Promise<Response> {
   }
 }
 
-const OFF_FIELDS = "code,product_name,brands,serving_size,serving_quantity,nutriments,nutriscore_grade,image_front_small_url";
+const OFF_FIELDS = "code,product_name,brands,serving_size,serving_quantity,nutriments,nutriscore_grade,image_front_small_url,ingredients_text_en,ingredients_text,additives_tags,nova_group";
 
 interface OffProduct {
   code?: string;
@@ -104,6 +104,10 @@ interface OffProduct {
   nutriscore_grade?: string;
   image_front_small_url?: string;
   nutriments?: Record<string, number | string | undefined>;
+  ingredients_text_en?: string;
+  ingredients_text?: string;
+  additives_tags?: string[];
+  nova_group?: number | string;
 }
 
 function fromOff(p: OffProduct, source: Food["source"]): NewFood | null {
@@ -137,6 +141,9 @@ function fromOff(p: OffProduct, source: Food["source"]): NewFood | null {
     image_url: p.image_front_small_url ?? "",
     favorite: false,
     created_at: new Date().toISOString(),
+    ingredients: (p.ingredients_text_en || p.ingredients_text || "").trim() || null,
+    nova: Number(p.nova_group) >= 1 && Number(p.nova_group) <= 4 ? Number(p.nova_group) : null,
+    additives: p.additives_tags?.length ? p.additives_tags : null,
   };
 }
 

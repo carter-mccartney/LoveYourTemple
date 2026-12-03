@@ -434,3 +434,14 @@ a { color: var(--accent); }
 .notice-icon { font-size: 1.3rem; line-height: 1.2; }
 .notice-body { color: var(--text-2); margin: 2px 0; }
 .pill.notice-new { background: var(--accent); color: var(--accent-ink); margin-left: 6px; }
+
+/* Ingredient warnings */
+.ingredient-box { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 8px 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.ingredient-box.bad { border-color: var(--bad); background: var(--bad-soft); }
+.ingredient-box.meh { background: var(--warn-soft); }
+.ingredient-box.good { background: var(--good-soft); }
+.warn-list { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.warn-list li.avoid strong { color: var(--bad); }
+.nova { font-size: 0.85rem; }
+.nova-4 strong { color: var(--bad); }
+.warn-badge { font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 99px; background: var(--bad-soft); color: var(--bad); white-space: nowrap; }

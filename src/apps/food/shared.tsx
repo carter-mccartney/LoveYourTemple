@@ -5,6 +5,7 @@ import { NUTRIENT_KEYS, emptyNutrients, type Food, type FoodLog, type Meal, type
 import { MEALS, fmtG, mealFor, scale } from "../../lib/nutrition";
 import { dayKey, fromDayKey } from "../../lib/dates";
 import { Modal } from "../../components/Modal";
+import { NOVA, ingredientWarnings } from "../../lib/ingredients";
 
 export const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
 const SOURCE_LABEL: Record<Food["source"], string> = {
@@ -32,6 +33,60 @@ export function NutriBadge({ grade }: { grade: string }) {
   return <span className={`nutri nutri-${grade}`} title="Nutri-Score (A best → E worst)">{grade.toUpperCase()}</span>;
 }
 
+/** Ingredients to watch for, and how processed it is. Shown when you pick or scan a food. */
+export function IngredientWarnings({ food }: { food: Food | NewFood }) {
+  const warnings = ingredientWarnings(food.ingredients, food.additives);
+  const nova = food.nova ? NOVA[food.nova] : null;
+  if (!warnings.length && !nova && !food.ingredients) return null;
+  const avoid = warnings.filter((w) => w.severity === "avoid");
+  return (
+    <div className={`ingredient-box ${avoid.length || food.nova === 4 ? "bad" : warnings.length ? "meh" : "good"}`}>
+      {nova && (
+        <div className={`nova nova-${food.nova}`} title={nova.why}>
+          <strong>NOVA {food.nova}</strong> · {nova.label}
+        </div>
+      )}
+      {warnings.length ? (
+        <ul className="warn-list">
+          {warnings.map((w) => (
+            <li key={w.id} className={w.severity}>
+              <strong>{w.severity === "avoid" ? "⚠️" : "⚠"} {w.label}</strong>: {w.found.join(", ")}
+              <div className="muted small">{w.why}</div>
+            </li>
+          ))}
+        </ul>
+      ) : food.ingredients ? (
+        <p className="small" style={{ margin: 0 }}>
+          ✅ Nothing on our watch list in the ingredients.
+        </p>
+      ) : null}
+      {food.ingredients ? (
+        <details>
+          <summary className="small">Ingredients</summary>
+          <p className="small muted" style={{ margin: "4px 0 0" }}>
+            {food.ingredients}
+          </p>
+        </details>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>
+          No ingredient list for this food, so it can't be checked.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Small marker on a food in a list: how many "avoid" ingredients, or ultra-processed. */
+function WarnBadge({ food }: { food: Food | NewFood }) {
+  const n = ingredientWarnings(food.ingredients, food.additives).filter((w) => w.severity === "avoid").length;
+  if (!n && food.nova !== 4) return null;
+  return (
+    <span className="warn-badge" title={`${n ? `${n} ingredient warning${n === 1 ? "" : "s"}` : ""}${n && food.nova === 4 ? " · " : ""}${food.nova === 4 ? "ultra-processed" : ""}`}>
+      ⚠ {n || "UPF"}
+    </span>
+  );
+}
+
 export function FoodRow({ food, onClick, right }: { food: Food | NewFood; onClick: () => void; right?: ReactNode }) {
   const per = scale(food.per100, food.serving_g);
   return (
@@ -40,7 +95,7 @@ export function FoodRow({ food, onClick, right }: { food: Food | NewFood; onClic
         {food.image_url ? <img src={food.image_url} alt="" /> : <span className="food-dot" aria-hidden="true" />}
         <span className="grow">
           <span className="block">
-            {food.name} <NutriBadge grade={food.nutriscore} />
+            {food.name} <NutriBadge grade={food.nutriscore} /> <WarnBadge food={food} />
           </span>
           <span className="muted small">
             {[food.brand, food.serving_label, per.kcal != null ? `${Math.round(per.kcal)} kcal` : null, per.protein != null ? `${per.protein.toFixed(0)} g protein` : null]
@@ -137,6 +192,7 @@ export function AmountSheet({
           {food.brand} <NutriBadge grade={food.nutriscore} />
         </p>
       )}
+      {!existing && <IngredientWarnings food={food} />}
       <div className="field">
         <span>How much? (1 serving = {food.serving_label}{food.serving_label.includes("g") ? "" : `, ${food.serving_g} g`})</span>
         <div className="chips">
@@ -223,6 +279,7 @@ export function FoodForm({ initial, onSave, onCancel, saveLabel = "Save food" }:
   const [brand, setBrand] = useState(initial?.brand ?? "");
   const [label, setLabel] = useState(initial?.serving_label ?? "1 serving");
   const [g, setG] = useState(initial?.serving_g ?? 100);
+  const [ingredients, setIngredients] = useState(initial?.ingredients ?? "");
   const per = initial?.per100 ? scale(initial.per100, initial.serving_g ?? 100) : emptyNutrients();
   const [vals, setVals] = useState<Record<keyof Nutrients, string>>(
     () => Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, per[k] == null ? "" : String(Math.round(per[k]! * 10) / 10)])) as Record<keyof Nutrients, string>,
@@ -254,6 +311,9 @@ export function FoodForm({ initial, onSave, onCancel, saveLabel = "Save food" }:
       image_url: initial?.image_url ?? "",
       favorite: initial?.favorite ?? false,
       created_at: initial?.created_at ?? new Date().toISOString(),
+      ingredients: ingredients.trim() || null,
+      nova: initial?.nova ?? null,
+      additives: initial?.additives ?? null,
     });
   }
 
@@ -288,6 +348,11 @@ export function FoodForm({ initial, onSave, onCancel, saveLabel = "Save food" }:
           </label>
         ))}
       </div>
+      <label className="field">
+        <span>Ingredients (optional — copy them from the label to get warnings)</span>
+        <textarea className="input" rows={3} value={ingredients} onChange={(e) => setIngredients(e.target.value)} placeholder="Sugar, enriched flour, …" />
+      </label>
+      {ingredients.trim() && <IngredientWarnings food={{ ingredients } as NewFood} />}
       <div className="row end">
         {onCancel && <button className="btn" onClick={onCancel}>Cancel</button>}
         <button className="btn primary" onClick={save} disabled={!name.trim() || vals.kcal === ""}>

@@ -101,6 +101,12 @@ export interface Food {
   image_url: string;
   favorite: boolean;
   created_at: string;
+  /** The ingredient list, as on the label (from Open Food Facts, or typed in). */
+  ingredients?: string | null;
+  /** NOVA processing group 1–4 (4 = ultra-processed), from Open Food Facts. */
+  nova?: number | null;
+  /** Additive codes from Open Food Facts, e.g. ["en:e621"]. */
+  additives?: string[] | null;
 }
 
 export type NewFood = Omit<Food, "id">;
