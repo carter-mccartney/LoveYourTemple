@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Toast } from "../../App";
 import type { Data } from "../../lib/useData";
 import type { CustomCard } from "../../lib/types";
-import { CATEGORIES, CURATED_COUNT, LEVELS, nextCard, type Category, type QCard } from "../../lib/bible/questions";
+import { ALL_CATEGORIES, CATEGORIES, CURATED_COUNT, LEVELS, PRACTICE_CATEGORIES, nextCard, type Category, type QCard } from "../../lib/bible/questions";
 import { gradeAnswer, type Grade } from "../../lib/bible/compare";
 import { QuestionSettings, quizVersions } from "./QuestionSettings";
 import { Modal } from "../../components/Modal";
@@ -335,13 +335,15 @@ function MyCards({ data, toast, onClose }: { data: Data; toast: (t: Toast) => vo
 
 const GRADE_LABEL: Record<Grade, string> = { right: "Right", close: "Close", wrong: "Missed" };
 
-/** Your past answers, with how you're doing in each category. */
-function History({ onClose }: { onClose: () => void }) {
-  const [all, setAll] = useState(loadHistory);
+/** Your past answers, with how you're doing in each category — the Challenge's, or Memorize's. */
+export function History({ onClose, only = "quiz" }: { onClose: () => void; only?: "quiz" | "practice" }) {
+  const cats = only === "practice" ? PRACTICE_CATEGORIES : CATEGORIES;
+  const mine = (h: ReturnType<typeof loadHistory>) => h.filter((a) => cats.some((c) => c.id === a.cat));
+  const [all, setAll] = useState(() => mine(loadHistory()));
   const [synced, setSynced] = useState(false);
   useEffect(() => {
     let live = true;
-    syncHistory().then((h) => live && setAll(h));
+    syncHistory().then((h) => live && setAll(mine(h)));
     historySynced().then((s) => live && setSynced(s));
     return () => {
       live = false;
@@ -350,7 +352,7 @@ function History({ onClose }: { onClose: () => void }) {
   const [show, setShow] = useState<"all" | "wrong" | "right">("all");
   const [cat, setCat] = useState<Category | "">("");
   const [limit, setLimit] = useState(50);
-  const byCat = CATEGORIES.map((c) => {
+  const byCat = cats.map((c) => {
     const rows = all.filter((a) => a.cat === c.id);
     return { ...c, n: rows.length, right: rows.filter((a) => a.grade === "right").length };
   }).filter((c) => c.n);
@@ -359,7 +361,7 @@ function History({ onClose }: { onClose: () => void }) {
     .reverse();
   const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return (
-    <Modal title="My answers" onClose={onClose}>
+    <Modal title={only === "practice" ? "My practice history" : "My answers"} onClose={onClose}>
       <div className="stack tight">
         {all.length === 0 ? (
           <p className="muted">No answers yet. Every question you answer shows up here.</p>
@@ -398,7 +400,7 @@ function History({ onClose }: { onClose: () => void }) {
               </div>
               {cat && (
                 <button className="chip on" onClick={() => setCat("")}>
-                  {CATEGORIES.find((c) => c.id === cat)?.label} ✕
+                  {ALL_CATEGORIES.find((c) => c.id === cat)?.label} ✕
                 </button>
               )}
               <span className="grow" />
@@ -409,7 +411,7 @@ function History({ onClose }: { onClose: () => void }) {
                 <div key={a.id} className={`history-item h-${a.grade}`}>
                   <div className="row">
                     <span className="eyebrow grow">
-                      {CATEGORIES.find((c) => c.id === a.cat)?.label} · {when(a.at)}
+                      {ALL_CATEGORIES.find((c) => c.id === a.cat)?.label} · {when(a.at)}
                     </span>
                     <span className={`pill h-pill-${a.grade}`}>{GRADE_LABEL[a.grade]}</span>
                   </div>
@@ -449,7 +451,7 @@ function History({ onClose }: { onClose: () => void }) {
             <button
               className="btn"
               onClick={() => {
-                if (!confirm(synced ? "Clear your answer history on all your devices?" : "Clear your answer history on this device?")) return;
+                if (!confirm(`Clear ALL your answer history — Bible Challenge and Memorize — ${synced ? "on all your devices" : "on this device"}?`)) return;
                 clearHistory();
                 setAll([]);
               }}

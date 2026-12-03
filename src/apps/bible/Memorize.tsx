@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { addAnswer, loadHistory } from "../../lib/bible/history";
+import { History } from "./Quiz";
 import type { Toast } from "../../App";
 import type { Data } from "../../lib/useData";
 import type { MemoryVerse, NewMemoryVerse } from "../../lib/types";
@@ -24,12 +26,23 @@ export function BibleMemorize({ data, toast }: { data: Data; toast: (t: Toast) =
   const due = deck.filter((v) => v.due <= today);
   const [mode, setMode] = useState<Mode>(deck.length ? (due.length ? "practice" : "deck") : "deck");
   const [adding, setAdding] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const addedToday = deck.filter((v) => dayKey(new Date(v.added_at)) === today).length;
+  // Scores from your saved answers (all devices once synced). Re-read when the mode changes.
+  const practice = useMemo(() => {
+    const h = loadHistory();
+    const score = (cat: string) => {
+      const rows = h.filter((a) => a.cat === cat);
+      return { right: rows.filter((a) => a.grade === "right").length, total: rows.length };
+    };
+    return { recite: score("memorize"), name: score("namethat") };
+  }, [mode, historyOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="stack">
       <div className="row">
         <h1 className="grow">Memorize</h1>
+        <button className="btn" onClick={() => setHistoryOpen(true)}>History</button>
         <button className="btn primary" onClick={() => setAdding(true)}>+ Add verse</button>
       </div>
       <section className="card">
@@ -37,6 +50,16 @@ export function BibleMemorize({ data, toast }: { data: Data; toast: (t: Toast) =
           <Stat label="Today's new verse" value={addedToday ? "✓ Added" : "Not yet"} sub="goal: one a day" />
           <Stat label="To review today" value={due.length} />
           <Stat label="Memorized" value={deck.filter((v) => v.box >= MASTERED).length} sub={`of ${deck.length} verses`} />
+          <Stat
+            label="Practice score"
+            value={practice.recite.total ? `${Math.round((100 * practice.recite.right) / practice.recite.total)}%` : "—"}
+            sub={`${practice.recite.right} of ${practice.recite.total} recited right`}
+          />
+          <Stat
+            label="Name that verse"
+            value={practice.name.total ? `${Math.round((100 * practice.name.right) / practice.name.total)}%` : "—"}
+            sub={`${practice.name.right} of ${practice.name.total} right, all time`}
+          />
         </div>
       </section>
       <div className="seg scroll" role="tablist">
@@ -58,6 +81,7 @@ export function BibleMemorize({ data, toast }: { data: Data; toast: (t: Toast) =
       {mode === "name" && <NameThatVerse data={data} />}
       {mode === "versions" && <Versions data={data} toast={toast} />}
       {adding && <AddVerse data={data} onClose={() => setAdding(false)} toast={toast} />}
+      {historyOpen && <History only="practice" onClose={() => setHistoryOpen(false)} />}
     </div>
   );
 }
@@ -250,6 +274,16 @@ function Practice({ data, toast }: { data: Data; toast: (t: Toast) => void }) {
   async function check() {
     const r = gradeVerse(typed, v!.text);
     setResult(r);
+    addAnswer({
+      at: Date.now(),
+      cat: "memorize",
+      prompt: `Recite ${vref(v!)}`,
+      given: typed.trim().slice(0, 500) || "(blank)",
+      answer: v!.text.slice(0, 500),
+      grade: r.grade,
+      ref: vref(v!),
+      explain: `${v!.version}${hint === "letters" ? " · with first-letter hints" : hint === "show" ? " · after seeing the verse" : ""}`,
+    });
     const box = r.grade === "right" ? Math.min(6, v!.box + (hint === "none" ? 1 : 0)) : r.grade === "close" ? v!.box : 0;
     const days = r.grade === "wrong" ? 1 : Math.max(1, INTERVAL[box]);
     await data.update("memory_verses", v!.id, {
@@ -392,6 +426,17 @@ function NameThatVerse({ data }: { data: Data }) {
     setPicked(a);
     const g = grade(a);
     setScore((s) => ({ right: s.right + (g === "right" ? 1 : 0), total: s.total + 1 }));
+    addAnswer({
+      at: Date.now(),
+      cat: "namethat",
+      prompt: `${lv.label}: ${lv.ask}`,
+      quote: p.text.slice(0, 500),
+      given: a,
+      answer: p.choices ? p.answer : `${p.answer} (${p.b.name} ${p.chapter}:${p.verse})`,
+      grade: g,
+      ref: `${p.b.name} ${p.chapter}:${p.verse}`,
+      explain: p.version,
+    });
   };
   const grade = (a: string): Grade => {
     if (!p) return "wrong";

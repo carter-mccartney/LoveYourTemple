@@ -5,7 +5,7 @@ import { loadBook } from "./text";
 import type { CustomCard } from "../types";
 import { TEACHER_CARDS } from "./teachers";
 
-export type Category = "people" | "events" | "places" | "numbers" | "truefalse" | "inbible" | "whosaid" | "teachers" | "books" | "verses" | "mine";
+export type Category = "people" | "events" | "places" | "numbers" | "truefalse" | "inbible" | "whosaid" | "teachers" | "books" | "verses" | "mine" | "memorize" | "namethat";
 
 export const CATEGORIES: { id: Category; label: string }[] = [
   { id: "people", label: "People" },
@@ -20,6 +20,14 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: "verses", label: "Verses" },
   { id: "mine", label: "My cards" },
 ];
+
+/** Memorize answers share the same history (and scores) as the Challenge, under their own names. */
+export const PRACTICE_CATEGORIES: { id: Category; label: string }[] = [
+  { id: "memorize", label: "Memory verse practice" },
+  { id: "namethat", label: "Name that verse" },
+];
+export const ALL_CATEGORIES = [...CATEGORIES, ...PRACTICE_CATEGORIES];
+export const isPractice = (c: string) => c === "memorize" || c === "namethat";
 
 export interface QCard {
   id: string;

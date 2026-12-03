@@ -5,7 +5,7 @@ import type { BibleRead, NewBibleRead } from "../../lib/types";
 import { TOTAL_VERSES, fmtRef, parseRef } from "../../lib/bible/canon";
 import { chapterEquivalents, coverage, readRef } from "../../lib/bible/progress";
 import { BUNDLED, passage } from "../../lib/bible/text";
-import { CATEGORIES } from "../../lib/bible/questions";
+import { ALL_CATEGORIES, isPractice } from "../../lib/bible/questions";
 import { dayKey, startOfDay, startOfWeek } from "../../lib/dates";
 import { COMPOSE_KEY, PRESETS, bibleCrew, inbox, loadBibleStats, markRead, sendEncouragement, setShareBible, type BibleStats, type Encouragement, type Mate } from "../../lib/together";
 import { go } from "../../lib/router";
@@ -230,6 +230,9 @@ interface Row {
   days: number;
   right: number;
   answered: number;
+  /** Memorize: reciting memory verses and Name that verse. */
+  pRight: number;
+  pAnswered: number;
   added: number;
   memorized: number;
 }
@@ -244,8 +247,10 @@ function rowsFor(people: Mate[], stats: BibleStats, from: number): Row[] {
       chapters: reads.reduce((a, r) => a + chapterEquivalents(r), 0),
       minutes: reads.reduce((a, r) => a + (r.minutes ?? 0), 0),
       days: new Set(reads.map((r) => dayKey(new Date(r.read_at)))).size,
-      right: answers.filter((a) => a.grade === "right").length,
-      answered: answers.length,
+      right: answers.filter((a) => !isPractice(a.cat) && a.grade === "right").length,
+      answered: answers.filter((a) => !isPractice(a.cat)).length,
+      pRight: answers.filter((a) => isPractice(a.cat) && a.grade === "right").length,
+      pAnswered: answers.filter((a) => isPractice(a.cat)).length,
       added: verses.filter((v) => Date.parse(v.added_at) >= from).length,
       memorized: verses.filter((v) => v.box >= MASTERED).length,
     };
@@ -294,6 +299,7 @@ function Scoreboard({ people, stats, period, setPeriod }: { people: Mate[]; stat
               <th className="num">Scripture read</th>
               <th className="num">Time in the Word</th>
               <th className="num">Questions right</th>
+              <th className="num">Memory practice</th>
               <th className="num">Memory verses</th>
             </tr>
           </thead>
@@ -310,6 +316,7 @@ function Scoreboard({ people, stats, period, setPeriod }: { people: Mate[]; stat
                 {cell(r, "chapters", `${fmtChapters(r.chapters)} ch`, true)}
                 {cell(r, "minutes", fmtMin(r.minutes), true)}
                 {cell(r, "right", r.answered ? `${r.right} of ${r.answered}` : "—")}
+                {cell(r, "pRight", r.pAnswered ? `${r.pRight} of ${r.pAnswered}` : "—")}
                 {/* All time: most verses known by heart; otherwise most verses taken on in that period. */}
                 {cell(r, period === "all" ? "memorized" : "added", `${r.added} added · ${r.memorized} known`)}
               </tr>
@@ -391,7 +398,7 @@ function PersonDetail({ person, stats, onEncourage }: { person: Mate; stats: Bib
   const reads = stats.reads.filter((r) => r.user_id === person.id).slice(0, 6);
   const answers = stats.answers.filter((a) => a.user_id === person.id);
   const verses = stats.verses.filter((v) => v.user_id === person.id);
-  const byCat = CATEGORIES.map((c) => {
+  const byCat = ALL_CATEGORIES.map((c) => {
     const rows = answers.filter((a) => a.cat === c.id);
     return { label: c.label, n: rows.length, right: rows.filter((a) => a.grade === "right").length };
   }).filter((c) => c.n);
