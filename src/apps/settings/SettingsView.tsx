@@ -10,6 +10,7 @@ import { chime, primeAudio, testAlarm } from "../../lib/alarm";
 import { enableAlerts, getPhoneAuto, getPhoneShortcut, getTimerPush, setPhoneAuto, setPhoneShortcut, setTimerPush, startPhoneTimer, syncPhoneAlerts } from "../../lib/timer";
 import { QuestionSettings } from "../bible/QuestionSettings";
 import { getTheme, setTheme, type Theme } from "../../lib/theme";
+import { NotificationsCard } from "../../components/Notifications";
 
 type AnyRow = Record<string, unknown> & { id?: string };
 const noId = ({ id: _id, ...r }: AnyRow) => r;
@@ -78,6 +79,8 @@ export function SettingsView({ data, email, onImportExcel, toast }: { data: Data
         )}
         {mode !== "local" && <PasswordBox toast={toast} />}
       </section>
+
+      <NotificationsCard />
 
       <Appearance data={data} />
 

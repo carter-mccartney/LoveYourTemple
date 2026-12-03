@@ -341,7 +341,7 @@ function Shell({ userId, email }: { userId?: string; email?: string }) {
                 <button className="btn primary" onClick={importExcel}>Import my Excel history</button>
               </section>
             )}
-            {app === "home" && <Home data={data} toast={setToast} cloud={!!userId} />}
+            {app === "home" && <Home data={data} toast={setToast} cloud={!!userId} userId={userId} />}
             {app === "pushups" && <PushupsApp data={data} sub={route[1]} toast={setToast} />}
             {app === "workouts" && <WorkoutsApp data={data} sub={route[1]} toast={setToast} />}
             {app === "food" && <FoodApp data={data} route={route} toast={setToast} />}

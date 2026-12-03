@@ -417,3 +417,5 @@ a { color: var(--accent); }
 /* Strength for today / workout notes */
 .strength-card .verse-quote { font-size: 1rem; }
 .word-pick { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; margin-top: 6px; }
+
+.notif-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; border-color: var(--accent); background: var(--accent-soft); }

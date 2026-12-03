@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { NotificationsNudge } from "../../components/Notifications";
 import type { Toast } from "../../App";
 import type { Data } from "../../lib/useData";
 import { dayKey, fmtDay } from "../../lib/dates";
@@ -14,7 +15,7 @@ import { earliest, fieldOf, fmtBody, latest, toDisplay } from "../../lib/body";
 import { dailyGoal, dayTotals, streak } from "../../lib/bible/progress";
 import { fmtChapters } from "../bible/shared";
 
-export function Home({ data, toast, cloud }: { data: Data; toast: (t: Toast) => void; cloud: boolean }) {
+export function Home({ data, toast, cloud, userId }: { data: Data; toast: (t: Toast) => void; cloud: boolean; userId?: string }) {
   const { settings } = data;
   const now = useNow(1000);
   const today = dayKey(now);
@@ -40,6 +41,7 @@ export function Home({ data, toast, cloud }: { data: Data; toast: (t: Toast) => 
           {hello}
           {settings.displayName ? `, ${settings.displayName}` : ""}
         </h1>
+        {cloud && <NotificationsNudge userId={userId ?? null} />}
       </div>
 
       {active.map((w) => (
