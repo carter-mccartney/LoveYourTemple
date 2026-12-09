@@ -431,9 +431,9 @@ function Appearance({ data }: { data: Data }) {
           </div>
         </div>
         {window.__xmasEgg && (
-          <div className="field">
+          <div className="field" title="The little Christmas icon that peeks from the edge of the page (Dec 1 to Jan 6)">
             <span>Christmas surprise</span>
-            <div className="seg">
+            <div className="seg" role="group" aria-label="Christmas surprise">
               {(
                 [
                   [true, "On"],
@@ -443,7 +443,7 @@ function Appearance({ data }: { data: Data }) {
                 <button
                   key={label}
                   className={data.settings.xmasEgg === on ? "on" : ""}
-                  title="The little Christmas icon that peeks from the edge of the page (Dec 1 to Jan 6)"
+                  aria-pressed={data.settings.xmasEgg === on}
                   onClick={() => {
                     window.__xmasEgg?.setOn(on);
                     data.saveSettings({ ...data.settings, xmasEgg: on });
