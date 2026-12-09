@@ -271,6 +271,9 @@ export interface Settings {
   /** Show the "?" button for questions, ideas and problem reports. */
   helpButton: boolean;
 
+  /** Christmas surprise: the little icon that peeks from the page edge (Dec 1 to Jan 6 only). */
+  xmasEgg: boolean;
+
   bible: {
     /** Daily reading goals, e.g. 2 chapters in one book + 1 in another. */
     tracks: BibleTrack[];
@@ -324,6 +327,7 @@ export const DEFAULT_SETTINGS: Settings = {
   nutrition: { kcal: null, proteinMin: 150, carbsMax: null, sugarMax: 50, addedSugarMax: 25 },
   packed: { date: "", foodIds: [] },
   helpButton: true,
+  xmasEgg: true,
   bible: {
     tracks: [
       { id: "a", name: "Main reading", chaptersPerDay: 2 },

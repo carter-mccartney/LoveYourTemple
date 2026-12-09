@@ -11,6 +11,12 @@ export interface WhatsNew {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-12-09",
+    title: "Look for a little surprise this season 🎄",
+    body: "Something small is hiding around the edges of the app this Christmas season. If you spot it, give it a tap. Prefer a quiet screen? Settings → Appearance → Christmas surprise: Off (you can turn it back on there anytime). Merry Christmas!",
+    url: "#/settings",
+  },
+  {
     id: "2026-12-03c",
     title: "Ingredient warnings, Memorize scores, ESV questions",
     body: "Scanned foods now flag dyes, sweeteners, added sugars, MSG and more, and show if they're ultra-processed. Memorize keeps your practice scores and history (and they're on the Together board). Add an ESV key and Bible questions can use the ESV.",
