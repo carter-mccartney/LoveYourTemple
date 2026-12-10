@@ -13,7 +13,7 @@ export const WHATS_NEW: WhatsNew[] = [
   {
     id: "2026-12-10",
     title: "NIV, NKJV and more with api.bible",
-    body: "Add your free api.bible key (as many keys as you like) under Bible → Memorize → Versions, choose its Bibles, and use them for memory verses, the Challenge and your reading log.",
+    body: "Add your free api.bible key (as many as you like, step-by-step in the app) under Bible → Memorize → Versions. Your keys now follow you to all your devices.",
     url: "#/bible/memorize",
   },
   {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Toast } from "../../App";
-import { listBibles, loadAb, saveAb, versionId, type AbListing } from "../../lib/bible/apibible";
+import { useEffect } from "react";
+import { abUsage, listBibles, loadAb, saveAb, versionId, type AbListing } from "../../lib/bible/apibible";
 import { BUNDLED } from "../../lib/bible/text";
 
 /**
@@ -15,6 +16,12 @@ export function ApiBibleKeys({ toast }: { toast: (t: Toast) => void }) {
   const [lists, setLists] = useState<Record<string, AbListing[]>>({});
   const [filter, setFilter] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  // Keys arriving from your account (signed in on another device).
+  useEffect(() => {
+    const on = () => setStore(loadAb());
+    window.addEventListener("lyt:keys-synced", on);
+    return () => window.removeEventListener("lyt:keys-synced", on);
+  }, []);
 
   const save = (next: typeof store) => {
     saveAb(next);
@@ -65,17 +72,54 @@ export function ApiBibleKeys({ toast }: { toast: (t: Toast) => void }) {
   return (
     <div className="ab-box">
       <h3>api.bible — NIV, NKJV and more</h3>
-      <ol className="hint" style={{ marginTop: 0 }}>
-        <li>
-          Sign up free at{" "}
-          <a href="https://api.bible/sign-up" target="_blank" rel="noreferrer">
-            api.bible
-          </a>{" "}
-          (Starter plan, non-commercial). In your dashboard, pick up to 3 licensed Bibles (e.g. NIV, NKJV) and copy your API key.
-        </li>
-        <li>Paste the key below and tap Add. Add more keys for more Bibles.</li>
-        <li>Under the key, tap Use next to each Bible you want in the app.</li>
-      </ol>
+      <p className="hint" style={{ marginTop: 0 }}>
+        Free, about 5 minutes:{" "}
+        <a className="btn" href="https://api.bible/sign-up" target="_blank" rel="noreferrer">
+          Get a free api.bible key ↗
+        </a>
+      </p>
+      <details className="q-settings" open={!store.keys.length}>
+        <summary>Step-by-step: getting your key</summary>
+        <ol className="hint">
+          <li>
+            Open{" "}
+            <a href="https://api.bible/sign-up" target="_blank" rel="noreferrer">
+              api.bible/sign-up
+            </a>{" "}
+            and choose the free <strong>Starter</strong> plan.
+          </li>
+          <li>
+            Create your account (name, email, password). When it asks about your project, say it's a <strong>personal, non-commercial</strong> Bible
+            study app — that's what the free plan covers. Confirm your email if it asks.
+          </li>
+          <li>
+            In your api.bible <strong>dashboard</strong>, pick your free licensed Bibles (up to 3 — for example <strong>NIV</strong>,{" "}
+            <strong>NKJV</strong>, and <strong>The Message</strong> or CSB). Public-domain Bibles come free on top of those.
+          </li>
+          <li>
+            Find your <strong>API key</strong> in the dashboard (a long string of letters and numbers) and copy it.
+          </li>
+          <li>
+            Back here: paste it in the box below, give it a label if you like (“My key”), and tap <strong>Add key</strong>.
+          </li>
+          <li>
+            Tap <strong>Choose Bibles</strong> under your key, then <strong>Use</strong> next to each Bible you want. Keep the short name it suggests
+            (like “NIV”).
+          </li>
+          <li>
+            Done — those versions now fill in memory verses, can be turned on in the Challenge's Question settings, and show in your reading log's Version
+            list. Want more Bibles? Make another free account and add its key too.
+          </li>
+        </ol>
+        <p className="hint" style={{ margin: 0 }}>
+          Each person should use their own key — the free plan is for your own personal use. ESV and NLT aren't on api.bible; they have their own free
+          keys above.
+        </p>
+      </details>
+      <p className="hint">
+        Signed in, your keys and choices are saved to your account privately (crewmates can't see them), so they're on all your devices. The free plan
+        allows 5,000 lookups a month per key; past that it simply stops until next month — nothing is charged.
+      </p>
 
       {store.bibles.length > 0 && (
         <div className="chips" style={{ marginBottom: 8 }}>
@@ -103,6 +147,7 @@ export function ApiBibleKeys({ toast }: { toast: (t: Toast) => void }) {
             <div className="row wrap">
               <strong className="grow">
                 {k.label} <span className="muted small">…{k.key.slice(-4)}</span>
+                <span className="muted small block">≈ {abUsage(k.id).toLocaleString()} of 5,000 lookups this month (on this device)</span>
               </strong>
               <button className="btn" disabled={busy === k.id} onClick={() => (list ? setLists({ ...lists, [k.id]: undefined as unknown as AbListing[] }) : show(k.id))}>
                 {busy === k.id ? "Loading…" : list ? "Hide Bibles" : "Choose Bibles"}

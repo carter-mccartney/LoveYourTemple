@@ -1,8 +1,9 @@
 // api.bible: licensed versions (NIV, NKJV, CSB, NASB, …) with your own free keys. The free
 // Starter plan gives each key up to 3 copyrighted Bibles for personal, non-commercial use, so
-// several keys can be added. Keys and choices stay on this device (never synced or shared).
+// several keys can be added. Keys and choices follow you between devices (keyvault.ts), privately.
 // api.bible asks web apps to report which passages are shown ("FUMS"): see reportFums.
 import { book, type Ref } from "./canon";
+import { keysChanged } from "../keyvault";
 
 const BASE = "https://rest.api.bible/v1";
 const KEY = "lyt.apibible";
@@ -38,6 +39,30 @@ export function saveAb(s: Store) {
   } catch {
     /* ignore */
   }
+  keysChanged();
+}
+
+// Lookups this month, per key, counted on this device (the free plan allows 5,000 a month per key;
+// past that, api.bible stops answering until the month resets — it never bills a Starter plan).
+const USE = "lyt.apibible.usage";
+const month = () => new Date().toISOString().slice(0, 7);
+export function abUsage(keyId: string): number {
+  try {
+    const u = JSON.parse(localStorage.getItem(USE) ?? "{}");
+    return u.month === month() ? (u.counts?.[keyId] ?? 0) : 0;
+  } catch {
+    return 0;
+  }
+}
+function countUse(keyId: string) {
+  try {
+    const u = JSON.parse(localStorage.getItem(USE) ?? "{}");
+    const counts = u.month === month() ? (u.counts ?? {}) : {};
+    counts[keyId] = (counts[keyId] ?? 0) + 1;
+    localStorage.setItem(USE, JSON.stringify({ month: month(), counts }));
+  } catch {
+    /* ignore */
+  }
 }
 export const abBible = (version: string) => loadAb().bibles.find((b) => b.version === version) ?? null;
 
@@ -49,7 +74,7 @@ async function call<T>(key: string, path: string): Promise<{ data: T; meta?: { f
   if (!res) throw new Error("Couldn't reach api.bible — check your connection.");
   if (res.status === 401 || res.status === 403) throw new Error("api.bible didn't accept that key (or this Bible isn't one of its licensed Bibles).");
   if (res.status === 404) throw new Error("api.bible doesn't have that passage in this Bible.");
-  if (res.status === 429) throw new Error("api.bible's monthly or per-minute limit was reached — try again later.");
+  if (res.status === 429) throw new Error("This key reached api.bible's free limit (5,000 lookups a month). It works again next month — nothing is charged. Built-in versions still work.");
   if (!res.ok) throw new Error(`api.bible error ${res.status}.`);
   return res.json();
 }
@@ -82,6 +107,7 @@ export async function abPassageText(b: AbBible, ref: Ref): Promise<string> {
   const endVerse = ref.endVerse ?? book(ref.book).verses[ref.endChapter - 1];
   const id = `${code}.${ref.chapter}.${ref.verse ?? 1}-${code}.${ref.endChapter}.${endVerse}`;
   const q = "content-type=text&include-notes=false&include-titles=false&include-chapter-numbers=false&include-verse-numbers=false";
+  countUse(k.id);
   const r = await call<{ content: string }>(k.key, `/bibles/${encodeURIComponent(b.bibleId)}/passages/${id}?${q}`);
   if (r.meta?.fumsToken) reportFums(r.meta.fumsToken);
   const text = (r.data.content ?? "").replace(/¶/g, "").replace(/\s+/g, " ").trim();

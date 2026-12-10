@@ -1,4 +1,5 @@
 import { BUILTIN_FOODS } from "./foods-builtin";
+import { keysChanged } from "./keyvault";
 import { dayKey } from "./dates";
 import { NUTRIENT_KEYS, emptyNutrients, type Food, type FoodLog, type NewFood, type Nutrients } from "./types";
 
@@ -171,8 +172,8 @@ interface UsdaFood {
   foodMeasures?: { disseminationText: string; gramWeight: number }[];
 }
 
-// The USDA key stays on this device only: USDA deactivates keys that show up
-// publicly, and synced settings are readable by crewmates.
+// The USDA key is never put in synced settings (crewmates can read those; USDA deactivates keys
+// that show up publicly). It follows you between devices through your private key store.
 const USDA_KEY = "lyt.usdaKey";
 export function getUsdaKey() {
   try {
@@ -188,6 +189,7 @@ export function setUsdaKey(k: string) {
   } catch {
     /* ignore */
   }
+  keysChanged();
 }
 
 /** USDA FoodData Central — best for generic foods (fruit, meat, vegetables). */

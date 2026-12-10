@@ -553,7 +553,7 @@ function UsdaKey({ toast }: { toast: (t: Toast) => void }) {
   return (
     <>
       <label className="field">
-        <span>USDA API key (optional, this device only)</span>
+        <span>USDA API key (optional — saved privately to your account)</span>
         <div className="row">
           <input className="input grow" value={key} onChange={(e) => setKey(e.target.value.trim())} placeholder="Shared DEMO_KEY is used if empty" autoComplete="off" spellCheck={false} />
           <button
@@ -562,7 +562,7 @@ function UsdaKey({ toast }: { toast: (t: Toast) => void }) {
             onClick={() => {
               setUsdaKey(key);
               setSaved(key);
-              toast({ msg: key ? "USDA key saved on this device" : "USDA key removed" });
+              toast({ msg: key ? "USDA key saved" : "USDA key removed" });
             }}
           >
             Save key

@@ -10,4 +10,5 @@ union all select 'notification center', to_regclass('public.notifications') is n
 union all select 'webhook: encouragements', exists(select 1 from information_schema.triggers where event_object_schema='public' and event_object_table='encouragements')
 union all select 'webhook: feedback', exists(select 1 from information_schema.triggers where event_object_schema='public' and event_object_table='feedback')
 union all select 'webhook: notifications', exists(select 1 from information_schema.triggers where event_object_schema='public' and event_object_table='notifications')
-union all select 'food ingredient warnings', exists(select 1 from information_schema.columns where table_schema='public' and table_name='foods' and column_name='ingredients');
+union all select 'food ingredient warnings', exists(select 1 from information_schema.columns where table_schema='public' and table_name='foods' and column_name='ingredients')
+union all select 'keys on all devices', to_regclass('public.private_settings') is not null;

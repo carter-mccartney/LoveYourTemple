@@ -3,6 +3,7 @@
 // saved on this device only. NKJV, NIV and The Message have no free API — paste the text.
 import { BOOKS, book, fmtRef, type Ref } from "./canon";
 import { abBible, abPassageText, loadAb } from "./apibible";
+import { keysChanged } from "../keyvault";
 
 export interface VersionInfo {
   id: string;
@@ -87,7 +88,7 @@ export async function passageText(version: string, ref: Ref): Promise<string> {
   throw new Error(`${version} can't be looked up — paste the text from your Bible app.`);
 }
 
-// ---------- API keys (this device only, never synced) ----------
+// ---------- API keys (saved to your account privately; see keyvault.ts) ----------
 
 const keyName = (v: string) => `lyt.key.${v}`;
 export const getVersionKey = (v: string) => {
@@ -104,6 +105,7 @@ export const setVersionKey = (v: string, key: string) => {
   } catch {
     /* ignore */
   }
+  keysChanged();
 };
 
 async function fetchEsv(ref: Ref): Promise<string> {

@@ -23,6 +23,7 @@ import { Requests } from "./apps/help/Requests";
 import { NoticeCenter } from "./apps/notices/NoticeCenter";
 import { unreadCount, watchNotices } from "./lib/notices";
 import { unseenUpdates } from "./lib/whatsNew";
+import { startKeySync } from "./lib/keyvault";
 // Loaded only when opened (question bank, charts) to keep startup fast.
 const BibleApp = lazy(() => import("./apps/bible/BibleApp").then((m) => ({ default: m.BibleApp })));
 
@@ -101,6 +102,9 @@ function Shell({ userId, email }: { userId?: string; email?: string }) {
   // Rest timer alarm: fires on whatever screen is open (or as a system notification if in the background).
   const timer = useRestTimer();
   const { alarmSeconds, remindAgainMin, remindAgainTimes, intervalMin } = data.settings;
+  useEffect(() => {
+    if (userId) startKeySync(userId); // Bible / food API keys from your account
+  }, [userId]);
   useEffect(() => {
     setTimerUser(userId ?? null);
     if (userId) ensurePushRegistered(userId).then(syncPhoneAlerts);

@@ -564,7 +564,7 @@ function Versions({ data, toast }: { data: Data; toast: (t: Toast) => void }) {
       <KeyBox version="ESV" signup="https://api.esv.org/" steps="Create a free account at api.esv.org → “Create an API key” (non-commercial) → copy the token." toast={toast} />
       <KeyBox version="NLT" signup="https://api.nlt.to/" steps="Sign up at api.nlt.to for a free key → copy it." toast={toast} />
       <ApiBibleKeys toast={toast} />
-      <p className="hint">Keys are saved only in this browser — never synced, shared, or put in the public code.</p>
+      <p className="hint">Signed in, your keys are saved to your account privately (crewmates can't see them) and show up on all your devices. They're never shared or put in the app's public code.</p>
     </section>
   );
 }

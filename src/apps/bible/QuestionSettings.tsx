@@ -42,11 +42,10 @@ export function VersionPicker({ data }: { data: Data }) {
           );
         })}
       </div>
-      {avail.length === 6 && (
-        <p className="hint" style={{ margin: 0 }}>
-          ESV and NLT show up here once you add their free key (Bible → Memorize → Versions).
-        </p>
-      )}
+      <p className="hint" style={{ margin: 0 }}>
+        Want NIV, NKJV, ESV, NLT and others? Add a free key under <a href="#/bible/memorize">Bible → Memorize → Versions</a> (step-by-step there) and
+        they show up here.
+      </p>
       {on.length === 1 ? (
         <p className="hint warn-note">
           Only {on[0]} is on, so Easy “Which version?” questions have just one possible answer. Turn on more versions to make them a real test. We
