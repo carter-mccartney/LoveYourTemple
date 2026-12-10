@@ -2,11 +2,14 @@
 // loaded one book at a time). ESV and NLT come from their free APIs with your own keys,
 // saved on this device only. NKJV, NIV and The Message have no free API — paste the text.
 import { BOOKS, book, fmtRef, type Ref } from "./canon";
+import { abBible, abPassageText, loadAb } from "./apibible";
 
 export interface VersionInfo {
   id: string;
   name: string;
   source: "bundled" | "api" | "paste";
+  /** Looked up through one of your api.bible keys. */
+  apibible?: boolean;
 }
 
 export const VERSIONS: VersionInfo[] = [
@@ -23,7 +26,19 @@ export const VERSIONS: VersionInfo[] = [
   { id: "MSG", name: "The Message", source: "paste" },
 ];
 export const BUNDLED = VERSIONS.filter((v) => v.source === "bundled").map((v) => v.id);
-export const versionInfo = (id: string) => VERSIONS.find((v) => v.id === id) ?? VERSIONS[0];
+/**
+ * Every version the app knows about on this device: the list above, with NIV/NKJV/… switched to
+ * lookups when one of your api.bible keys covers them, plus any other api.bible Bibles you added.
+ */
+export function allVersions(): VersionInfo[] {
+  const ab = loadAb().bibles;
+  const base = VERSIONS.map((v) => (v.source !== "bundled" && ab.some((b) => b.version === v.id) ? { ...v, source: "api" as const, apibible: true } : v));
+  const extra = ab.filter((b) => !VERSIONS.some((v) => v.id === b.version)).map((b) => ({ id: b.version, name: b.name, source: "api" as const, apibible: true }));
+  return [...base, ...extra];
+}
+export const versionInfo = (id: string): VersionInfo => allVersions().find((v) => v.id === id) ?? { id, name: id, source: "paste" };
+/** Can this device fetch the text of this version (built in, or with a key)? */
+export const canLookUp = (id: string) => BUNDLED.includes(id) || !!abBible(id) || (versionInfo(id).source === "api" && !!getVersionKey(id));
 
 const cache = new Map<string, Promise<string[][]>>();
 
@@ -65,6 +80,8 @@ export async function passageText(version: string, ref: Ref): Promise<string> {
       .join(" ")
       .trim();
   }
+  const ab = abBible(version);
+  if (ab) return abPassageText(ab, ref);
   if (version === "ESV") return fetchEsv(ref);
   if (version === "NLT") return fetchNlt(ref);
   throw new Error(`${version} can't be looked up — paste the text from your Bible app.`);
@@ -131,7 +148,7 @@ async function fetchNlt(ref: Ref): Promise<string> {
 }
 
 /** Versions questions can use on this device: the built-in ones, plus ESV/NLT once you've added a key. */
-export const questionVersions = () => [...BUNDLED, ...VERSIONS.filter((v) => v.source === "api" && getVersionKey(v.id)).map((v) => v.id)];
+export const questionVersions = () => allVersions().filter((v) => v.source !== "paste" && canLookUp(v.id)).map((v) => v.id);
 
 /** A random verse: [book number, chapter, verse, text]. Built-in versions come from the app; ESV/NLT from their API. */
 export async function randomVerse(version: string): Promise<{ n: number; chapter: number; verse: number; text: string }> {

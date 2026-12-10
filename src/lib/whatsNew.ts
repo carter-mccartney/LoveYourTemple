@@ -11,6 +11,12 @@ export interface WhatsNew {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-12-10",
+    title: "NIV, NKJV and more with api.bible",
+    body: "Add your free api.bible key (as many keys as you like) under Bible → Memorize → Versions, choose its Bibles, and use them for memory verses, the Challenge and your reading log.",
+    url: "#/bible/memorize",
+  },
+  {
     id: "2026-12-03c",
     title: "Ingredient warnings, Memorize scores, ESV questions",
     body: "Scanned foods now flag dyes, sweeteners, added sugars, MSG and more, and show if they're ultra-processed. Memorize keeps your practice scores and history (and they're on the Together board). Add an ESV key and Bible questions can use the ESV.",

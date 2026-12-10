@@ -6,7 +6,7 @@ import { chapterEquivalents } from "../../lib/bible/progress";
 import { toLocalInput } from "../../lib/dates";
 import { Modal } from "../../components/Modal";
 import { BookSelect, fmtChapters } from "./shared";
-import { VERSIONS } from "../../lib/bible/text";
+import { allVersions } from "../../lib/bible/text";
 
 /** The version you logged last (else your reading version), for new entries. */
 export const lastVersion = (data: Data) => data.bible_reads.find((r) => r.version)?.version ?? data.settings.bible.version;
@@ -166,7 +166,7 @@ export function ReadEditor({
             <span>Version</span>
             <select className="input" value={r.version ?? ""} onChange={(e) => setR({ ...r, version: e.target.value || null })}>
               <option value="">Not set</option>
-              {VERSIONS.map((v) => (
+              {allVersions().map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.id} — {v.name}
                 </option>

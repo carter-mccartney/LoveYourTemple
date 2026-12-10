@@ -6,7 +6,8 @@ import type { Data } from "../../lib/useData";
 import type { MemoryVerse, NewMemoryVerse } from "../../lib/types";
 import { addDays, dayKey } from "../../lib/dates";
 import { BOOKS, book, fmtRef, parseRef, type Book } from "../../lib/bible/canon";
-import { VERSIONS, getVersionKey, passageText, randomVerse, setVersionKey, versionInfo } from "../../lib/bible/text";
+import { allVersions, canLookUp, getVersionKey, passageText, randomVerse, setVersionKey, versionInfo } from "../../lib/bible/text";
+import { ApiBibleKeys } from "./ApiBibleKeys";
 import { VersionPicker, quizVersions } from "./QuestionSettings";
 import { firstLetters, gradeVerse, type Grade, type WordDiff } from "../../lib/bible/compare";
 import { shuffle } from "../../lib/bible/questions";
@@ -196,7 +197,7 @@ function AddVerse({ data, onClose, toast }: { data: Data; onClose: () => void; t
           <label className="field">
             <span>Version</span>
             <select className="input" value={version} onChange={(e) => setVersion(e.target.value)}>
-              {VERSIONS.map((v) => (
+              {allVersions().map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.id}
                 </option>
@@ -207,7 +208,7 @@ function AddVerse({ data, onClose, toast }: { data: Data; onClose: () => void; t
         {refText && !single && <p className="hint">Enter a verse or a short range within one chapter, like “John 3:16” or “Phil 4:6-7”.</p>}
         {single && <p className="hint">{fmtRef({ ...ref!, endVerse: ref!.endVerse ?? ref!.verse })} · {info.name}</p>}
         {info.source === "paste" && <p className="hint">{version} has no free lookup — copy the verse from your Bible app and paste it here.</p>}
-        {info.source === "api" && !getVersionKey(version) && <p className="hint">Add your free {version} key under Versions to fill this in automatically, or paste the text.</p>}
+        {info.source === "api" && !canLookUp(version) && <p className="hint">Add your free {version} key under Versions to fill this in automatically, or paste the text.</p>}
         <label className="field">
           <span>Verse text</span>
           <textarea className="input" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={busy ? "Looking it up…" : "The verse text"} />
@@ -535,7 +536,7 @@ function Versions({ data, toast }: { data: Data; toast: (t: Toast) => void }) {
           value={data.settings.bible.version}
           onChange={(e) => data.saveSettings({ ...data.settings, bible: { ...data.settings.bible, version: e.target.value } })}
         >
-          {VERSIONS.map((v) => (
+          {allVersions().map((v) => (
             <option key={v.id} value={v.id}>
               {v.id} — {v.name}
             </option>
@@ -544,23 +545,25 @@ function Versions({ data, toast }: { data: Data; toast: (t: Toast) => void }) {
       </label>
       <table className="table" style={{ marginTop: 12 }}>
         <tbody>
-          {VERSIONS.map((v) => (
+          {allVersions().map((v) => (
             <tr key={v.id}>
               <td><strong>{v.id}</strong></td>
               <td>{v.name}</td>
               <td className="small muted">
-                {v.source === "bundled" ? "Built in, works offline" : v.source === "api" ? (getVersionKey(v.id) ? "Key saved ✓" : "Free key needed") : "Paste the text"}
+                {v.source === "bundled" ? "Built in, works offline" : v.apibible ? "api.bible ✓" : v.source === "api" ? (getVersionKey(v.id) ? "Key saved ✓" : "Free key needed") : "Paste the text, or add it with an api.bible key below"}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="hint">
-        ESV, NKJV, NIV, NLT and The Message are copyrighted, so they can't be built into the app. ESV and NLT offer free personal keys; for the others, paste a verse's
-        text when you add it. For a free built-in modern version, the BSB reads much like the NIV/ESV, and the AKJV is the KJV in modern words (like the NKJV).
+        ESV, NKJV, NIV, NLT and The Message are copyrighted, so they can't be built into the app. ESV and NLT have their own free keys. NIV, NKJV and many
+        others come through api.bible (free: 3 licensed Bibles per key — add more keys for more). For a free built-in modern version, the BSB reads much like the
+        NIV/ESV, and the AKJV is the KJV in modern words (like the NKJV).
       </p>
       <KeyBox version="ESV" signup="https://api.esv.org/" steps="Create a free account at api.esv.org → “Create an API key” (non-commercial) → copy the token." toast={toast} />
       <KeyBox version="NLT" signup="https://api.nlt.to/" steps="Sign up at api.nlt.to for a free key → copy it." toast={toast} />
+      <ApiBibleKeys toast={toast} />
       <p className="hint">Keys are saved only in this browser — never synced, shared, or put in the public code.</p>
     </section>
   );
