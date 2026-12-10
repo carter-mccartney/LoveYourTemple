@@ -99,6 +99,12 @@ function Shell({ userId, email }: { userId?: string; email?: string }) {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Christmas surprise (public/xmas.js, in season only): follow this person's On/Off once their settings are in.
+  const xmasOn = data.settings.xmasEgg;
+  useEffect(() => {
+    if (!data.loading) window.__xmasEgg?.setOn(xmasOn);
+  }, [data.loading, xmasOn]);
+
   // Rest timer alarm: fires on whatever screen is open (or as a system notification if in the background).
   const timer = useRestTimer();
   const { alarmSeconds, remindAgainMin, remindAgainTimes, intervalMin } = data.settings;

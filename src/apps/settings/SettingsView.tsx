@@ -18,9 +18,9 @@ const noId = ({ id: _id, ...r }: AnyRow) => r;
 export function SettingsView({ data, email, onImportExcel, toast }: { data: Data; email?: string; onImportExcel?: () => Promise<void>; toast: (t: Toast) => void }) {
   const [s, setS] = useState<Settings>(data.settings);
   const [newEx, setNewEx] = useState("");
-  // Some sections save on their own right away (Bible questions, the help button); the form
-  // below only ever saves its own fields, so it can't undo those.
-  const live = (x: Settings): Settings => ({ ...x, bible: data.settings.bible, helpButton: data.settings.helpButton });
+  // Some sections save on their own right away (Bible questions, the help button, the Christmas
+  // surprise); the form below only ever saves its own fields, so it can't undo those.
+  const live = (x: Settings): Settings => ({ ...x, bible: data.settings.bible, helpButton: data.settings.helpButton, xmasEgg: data.settings.xmasEgg });
   const dirty = JSON.stringify(live(s)) !== JSON.stringify(data.settings);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((p) => ({ ...p, [k]: v }));
   const setN = <K extends keyof Settings["nutrition"]>(k: K, v: string) => setS((p) => ({ ...p, nutrition: { ...p.nutrition, [k]: v === "" ? null : Number(v) } }));
@@ -400,7 +400,7 @@ function PasswordBox({ toast }: { toast: (t: Toast) => void }) {
   );
 }
 
-/** Light/dark (this device) and the "?" help button (your account). Both save right away. */
+/** Light/dark (this device), the Christmas surprise and the "?" help button (your account). All save right away. */
 function Appearance({ data }: { data: Data }) {
   const [theme, setT] = useState<Theme>(getTheme);
   return (
@@ -430,6 +430,31 @@ function Appearance({ data }: { data: Data }) {
             ))}
           </div>
         </div>
+        {window.__xmasEgg && (
+          <div className="field" title="The little Christmas icon that peeks from the edge of the page (Dec 1 to Jan 6)">
+            <span>Christmas surprise</span>
+            <div className="seg" role="group" aria-label="Christmas surprise">
+              {(
+                [
+                  [true, "On"],
+                  [false, "Off"],
+                ] as const
+              ).map(([on, label]) => (
+                <button
+                  key={label}
+                  className={data.settings.xmasEgg === on ? "on" : ""}
+                  aria-pressed={data.settings.xmasEgg === on}
+                  onClick={() => {
+                    window.__xmasEgg?.setOn(on);
+                    data.saveSettings({ ...data.settings, xmasEgg: on });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       <label className="check block" style={{ marginTop: 12 }}>
         <input
